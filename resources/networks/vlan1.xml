@@ -1,0 +1,5 @@
+<network>
+  <name>vlan1</name>
+  <bridge name='virbr1' stp='on' delay='0'/>
+  <forward mode='none'/>
+</network>

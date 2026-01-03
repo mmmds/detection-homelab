@@ -1,0 +1,27 @@
+---
+- name: Provision kali, connect later virt-viewer --connect qemu:///system kali
+  hosts: localhost
+  connection: local
+  vars:
+    vm_name: kali
+  tasks:
+    - name: Check VM exists
+      shell: virsh dominfo {{ vm_name }}
+      register: vm_check
+      ignore_errors: yes
+      changed_when: false
+  
+    - name: Create VM
+      shell: |
+        virt-install \
+        --name {{ vm_name }} \
+        --ram 3096 \
+        --vcpus 2 \
+        --os-variant debian11 \
+        --disk path="{{ kvm_disk_directory }}/{{ kali_qemu_name }}",format=qcow2,bus=virtio \
+        --graphics vnc \
+        --cpu host \
+        --import \
+        --network network=vlan5,model=virtio,mac=52:54:00:88:41:aa \
+        --noautoconsole
+      when: vm_check.rc != 0

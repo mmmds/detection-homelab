@@ -1,0 +1,12 @@
+- name: Restart auditd
+  systemd:
+    name: auditd
+    state: restarted
+
+- name: Reload audit rules
+  command: augenrules --load
+
+- name: Restart wazuh-agent
+  systemd:
+    name: wazuh-agent
+    state: restarted

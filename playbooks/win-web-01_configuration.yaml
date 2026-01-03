@@ -1,0 +1,83 @@
+---
+- name: Configure win-web-01
+  hosts: win-web-01
+  tasks:
+    # Once is enough
+    - name: Include monitoring setup role
+      import_role:
+        name: ../roles/windows_monitoring
+
+    - name: Allow all TCP inbound
+      ansible.windows.win_shell: New-NetFirewallRule -DisplayName "Allow All TCP" -Direction Inbound -Protocol TCP -LocalPort 1-65535 -Action Allow
+
+    - name: Allow all UDP inbound
+      ansible.windows.win_shell: New-NetFirewallRule -DisplayName "Allow All UDP" -Direction Inbound -Protocol UDP -LocalPort 1-65535 -Action Allow
+
+    - name: Join domain
+      microsoft.ad.membership:
+        dns_domain_name: "{{ active_directory.domain_name }}"
+        domain_admin_user: "Administrator@{{ active_directory.domain_name }}"
+        domain_admin_password: "{{ windows_password }}"
+        state: domain
+        reboot: true
+
+    - name: Install IIS
+      win_feature:
+        name: "Web-Server"
+        state: present
+        restart: true
+        include_sub_features: true
+        include_management_tools: true
+      register: win_feature
+
+    - name: Deploy vulnerable ASPX page
+      ansible.windows.win_copy:
+        dest: C:\inetpub\wwwroot\ping.aspx
+        content: |
+          <%@ Page Language="C#" Debug="true" Trace="false" %>
+          <%@ Import Namespace="System.Diagnostics" %>
+          <%@ Import Namespace="System.IO" %>
+          <html>
+            <body>
+              <form method="post">
+                Enter IP or Hostname to ping: <input type="text" name="host" />
+                <input type="submit" />
+              </form>
+              <pre>
+                <% 
+                  if (Request.HttpMethod == "POST" && Request.Form["host"] != null) {
+                    string result = "";
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = "cmd.exe";
+                        psi.Arguments = "/c ping -n 1 " + Request.Form["host"];
+                        psi.RedirectStandardOutput = true;
+                        psi.UseShellExecute = false;
+                        psi.CreateNoWindow = true;
+
+                        using (Process p = Process.Start(psi))
+                        {
+                            StreamReader output = p.StandardOutput;
+                            result = output.ReadToEnd();
+                            output.Close();
+                            p.WaitForExit();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        result = "Error executing command: " + Server.HtmlEncode(ex.Message);
+                    }
+                    Response.Write(result);
+                  }
+                %>
+              </pre>
+            </body>
+          </html>
+
+
+    - name: Set IIS App Pool Identity to LocalSystem (Privilege Escalation)
+      win_command: >
+        C:\Windows\System32\inetsrv\appcmd.exe set apppool "DefaultAppPool" 
+        -processModel.identityType:LocalSystem
+

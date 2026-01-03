@@ -1,0 +1,206 @@
+---
+- name: Configure commander
+  hosts: elk
+  become: yes
+  tasks:
+    - name: Update apt cache and install prerequisites
+      apt:
+        name:
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Create directory for Docker keyrings
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download Docker GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+
+    - name: Evaluate Docker repository line
+      ansible.builtin.shell: |
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable"
+      args:
+        executable: /bin/bash
+      register: docker_repo_line
+      changed_when: false
+
+    - name: Add Docker repository to apt sources list
+      ansible.builtin.copy:
+        content: "{{ docker_repo_line.stdout }}"
+        dest: /etc/apt/sources.list.d/docker.list
+        mode: '0644'
+      register: add_repo
+
+    - name: Update apt cache after adding Docker repo
+      apt:
+        update_cache: yes
+      when: add_repo.changed
+
+    - name: Install Docker packages
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+          - docker-compose
+          - socat
+        state: latest
+        update_cache: yes
+
+    - name: Ensure /etc/docker directory exists
+      file:
+        path: /etc/docker
+        state: directory
+        mode: '0755'
+
+    - name: Ensure Docker service is started and enabled
+      systemd:
+        name: docker
+        enabled: yes
+        state: started
+
+    - name: Check if ELK already exists
+      ansible.builtin.stat:
+        path: "/root/{{ elk_directory_name }}"
+      register: elk_uploaded
+
+    - name: Upload ELK
+      copy:
+        src: "{{ directories_workdir }}/{{ elk_directory_name }}"
+        dest: "/root"
+      when: not elk_uploaded.stat.exists
+
+    - name: Disable premium features
+      ansible.builtin.replace:
+        path: "/root/{{ elk_directory_name }}/elasticsearch/config/elasticsearch.yml"
+        regexp: 'xpack\.license\.self_generated\.type:.*'
+        replace: 'xpack.license.self_generated.type: basic'
+
+    - name: Mount custom configuration
+      ansible.builtin.replace:
+        path: "/root/{{ elk_directory_name }}/docker-compose.yml"
+        regexp: '^(\s+- \./logstash/pipeline:/usr/share/logstash/pipeline:ro,Z)$'
+        replace: '\1\n      - ./logstash/templates:/usr/share/logstash/templates:ro,Z\n      - ./logstash/config/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro,Z'
+
+    - name: Upload alerts pipeline
+      copy:
+        src: "{{ directories_resources }}/elk/alerts.conf"
+        dest: "/root/{{ elk_directory_name }}/logstash/pipeline"
+
+    - name: Upload archive pipeline
+      copy:
+        src: "{{ directories_resources }}/elk/archive.conf"
+        dest: "/root/{{ elk_directory_name }}/logstash/pipeline"
+
+    - name: Upload pipeline config
+      copy:
+        src: "{{ directories_resources }}/elk/pipelines.yml"
+        dest: "/root/{{ elk_directory_name }}/logstash/config"
+
+    - name: Create templates directory
+      file:
+        path: "/root/{{ elk_directory_name }}/logstash/templates"
+        state: directory
+
+    - name: Upload wazuh template
+      copy:
+        src: "{{ directories_resources }}/elk/wazuh.json"  # Downloaded from https://packages.wazuh.com/integrations/elastic/4.x-8.x/dashboards/wz-es-4.x-8.x-template.json
+        dest: "/root/{{ elk_directory_name }}/logstash/templates"
+
+    - name: Add Opensearch plugin to Logstash
+      lineinfile:
+        path: "/root/{{ elk_directory_name }}/logstash/Dockerfile"
+        line: RUN logstash-plugin install logstash-input-opensearch
+        state: present
+
+    - name: Make sure setup entrypoint is executable
+      ansible.builtin.shell: |
+        chmod +x entrypoint.sh
+      args:
+        executable: /bin/bash
+        chdir: "/root/{{ elk_directory_name }}/setup"
+
+    - name: Create systemd service to connect with Wazuh # This is a workaround for Wazuh SSL connection problem: Logstash cannot disable SSL cert verification and Wazuh generate certs by default for 127.0.0.1 so it doesn't pass validation
+      copy:
+        dest: /etc/systemd/system/wazuh-connector.service
+        content: |
+          [Unit]
+          Description=Wazuh Connector
+          After=network.target
+
+          [Service]
+          User=root
+          Group=root
+          ExecStart=/usr/bin/socat tcp-listen:9201,reuseaddr,fork ssl:wazuh.nest.lan:9200,verify=0 
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: '0644'
+      notify: Reload systemd
+
+    - name: Enable and start Wazuh connector
+      systemd:
+        name: "wazuh-connector"
+        enabled: yes
+        state: started
+
+    - name: Build ELK docker
+      ansible.builtin.shell: |
+        docker compose build
+      args:
+        executable: /bin/bash
+        chdir: "/root/{{ elk_directory_name }}"
+
+    - name: Setup ELK before running
+      ansible.builtin.shell: |
+        docker compose up setup
+      args:
+        executable: /bin/bash
+        chdir: "/root/{{ elk_directory_name }}"
+
+    - name: Create systemd service ELK
+      copy:
+        dest: /etc/systemd/system/docker-elk.service
+        content: |
+          [Unit]
+          Description=ELK from Docker
+          Requires=docker.service
+          After=docker.service
+
+          [Service]
+          User=root
+          Group=root
+          WorkingDirectory=/root/docker-elk
+          ExecStart=/usr/bin/docker compose up 
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: '0644'
+      notify: Reload systemd
+
+    - name: Enable and start ELK
+      systemd:
+        name: "docker-elk"
+        enabled: yes
+        state: started
+
+  handlers:
+    - name: Restart Docker
+      service:
+        name: docker
+        state: restarted
+
+    - name: Reload systemd
+      systemd:
+        daemon_reload: yes

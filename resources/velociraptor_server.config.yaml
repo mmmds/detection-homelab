@@ -1,0 +1,243 @@
+version:
+  name: velociraptor
+  version: 0.74.1
+  commit: 7e3ae67d3
+  build_time: "2025-03-26T02:24:08Z"
+  compiler: go1.23.2
+  system: linux
+  architecture: amd64
+Client:
+  server_urls:
+  - https://wazuh.nest.lan:8000/
+  ca_certificate: |
+    -----BEGIN CERTIFICATE-----
+    MIIDSzCCAjOgAwIBAgIQLdjOvJZTAZlBgFxd3U7ItzANBgkqhkiG9w0BAQsFADAa
+    MRgwFgYDVQQKEw9WZWxvY2lyYXB0b3IgQ0EwHhcNMjUwNTI2MTcwMDE1WhcNMzUw
+    NTI0MTcwMDE1WjAaMRgwFgYDVQQKEw9WZWxvY2lyYXB0b3IgQ0EwggEiMA0GCSqG
+    SIb3DQEBAQUAA4IBDwAwggEKAoIBAQCx/xRw72LSlA7zWs2eg2eVZpVoWHUbi/ZB
+    RX0CDxrU2Htyczn7EkAT0wtMdGyjviFXcIKa9k9H1WF55l7YvDEtkSQfsC5E4cA3
+    oQnPDcR3TtB0wtnuh4moolr0G7m7jlHnmyTvsU01J4Qlr/dD+GHxfaSw0/SR9lQV
+    q3k6qsX0KAStlxTJAEkIc+mODBhe4TrNLaMP3GscP14C079m+zydr6ZIsWfBZw4Y
+    HxKfdkU5uIvEErYUInUS/sj04KkvWhETiBIqyvVryfbEoBmbh/R5Qy5/DhFEjQCP
+    Z0J9kzjzB5mRXIWIj5FErs0s154wn0qAgI+x0nYhvNwYBo9g6ZB3AgMBAAGjgYww
+    gYkwDgYDVR0PAQH/BAQDAgKkMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcD
+    AjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBSDQml/2XKrW7TE86bBAsNfxEp/
+    KTAoBgNVHREEITAfgh1WZWxvY2lyYXB0b3JfY2EudmVsb2NpZGV4LmNvbTANBgkq
+    hkiG9w0BAQsFAAOCAQEAKadY6AqfXxZ1fkn31/1e4Bh7mgrGqcatf6j2CgW06lQh
+    WDB+Bydp5VASSJtQE7c1U+Yp24TgDWImOoG5I8ojh2pceQkoOTPfLxsYvUXV0dN5
+    n8EOkgfqY/4DRCjeNmRJUM/SJCa+9Jqm8FHZkSeUYsqA3KWN1KJrHch0bAb6/2dm
+    i+Gd2ZKAJJKF8trCUYT6m4hhcVY05m8JlM29bkES5t+kYhz5B4U+TlSemZyFofOz
+    Da/FHFg/ksYnziA6wMhPe32Y9dVUelnIEIdf7xvZUecEBW4r5QdJQSoUgMtFulsc
+    tHJ59UnInGF3o/rXr3PItMULCzoCMLg3DyhQlCVGhQ==
+    -----END CERTIFICATE-----
+  nonce: 2gw1fquKu6o=
+  writeback_darwin: /etc/velociraptor.writeback.yaml
+  writeback_linux: /etc/velociraptor.writeback.yaml
+  writeback_windows: $ProgramFiles\Velociraptor\velociraptor.writeback.yaml
+  level2_writeback_suffix: .bak
+  tempdir_windows: $ProgramFiles\Velociraptor\Tools
+  max_poll: 60
+  nanny_max_connection_delay: 600
+  windows_installer:
+    service_name: Velociraptor
+    install_path: $ProgramFiles\Velociraptor\Velociraptor.exe
+    service_description: Velociraptor service
+  darwin_installer:
+    service_name: com.velocidex.velociraptor
+    install_path: /usr/local/sbin/velociraptor
+  server_version:
+    version: 0.74.1
+    commit: 7e3ae67d3
+    build_time: "2025-03-26T02:24:08Z"
+  use_self_signed_ssl: true
+  max_upload_size: 5242880
+  local_buffer:
+    memory_size: 52428800
+    disk_size: 1073741824
+    filename_linux: /var/tmp/Velociraptor_Buffer.bin
+    filename_windows: $TEMP/Velociraptor_Buffer.bin
+    filename_darwin: /var/tmp/Velociraptor_Buffer.bin
+API:
+  bind_address: 127.0.0.1
+  bind_port: 8001
+  bind_scheme: tcp
+GUI:
+  bind_address: 0.0.0.0
+  bind_port: 8889
+  gw_certificate: |
+    -----BEGIN CERTIFICATE-----
+    MIIDQTCCAimgAwIBAgIQEk8oOOm5J4w25tCwdQFqnzANBgkqhkiG9w0BAQsFADAa
+    MRgwFgYDVQQKEw9WZWxvY2lyYXB0b3IgQ0EwHhcNMjUwNTI2MTcwMDE1WhcNMzUw
+    NTI0MTcwMDE1WjApMRUwEwYDVQQKEwxWZWxvY2lyYXB0b3IxEDAOBgNVBAMMB0dS
+    UENfR1cwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDLOb1sAVCIs2qr
+    +HuDGdjfCW3aTobjA9Vi90p0FdQP9q3fmC6FK5wWH2ODoetyUArff24t8xwtpd0/
+    4idt66/3/k/fQ4SRx1LRdNd0TiqNjpjRtlciH7L3vi/HBl3VPBqds3wc7BBW9sIP
+    m6fNP2UV8zZ0D1EidLJg1VILNXmV5IcI0pnTdvjA/AyPS4ANSwp4MZx6UVylsVmN
+    RytI1Aav53oAcp6IchthqEUezSmvVYATjeQWYBWx5BMXIoL+7b/9mhLjs/5j9fTW
+    lxly1o9dmY4voR35O46ggwZ1C7QMv5T9gvk9JUo1yiLsXhXuexpqYx1gQwxoOBBu
+    kEBUwETzAgMBAAGjdDByMA4GA1UdDwEB/wQEAwIFoDAdBgNVHSUEFjAUBggrBgEF
+    BQcDAQYIKwYBBQUHAwIwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBSDQml/2XKr
+    W7TE86bBAsNfxEp/KTASBgNVHREECzAJggdHUlBDX0dXMA0GCSqGSIb3DQEBCwUA
+    A4IBAQAbgzfzllj1OhKbw0X3G33T+gSjyM8ZrnIAp0r0k7i4AKUMqsAaYiE7uk61
+    7RdDc+po4LH+FD8F6eQNR+Ff9cByMzIG9pyT8ErFDABFqotbMkFQHb/2V1xS+hEs
+    TOKi2XMoLKs21nIV+R7bOlP902HHgPF4dEwSO7RMo/yRRvLSbhSn5J7MVkloOjs6
+    cR7oMsON8V5Mgo93etvN9CAHz+V79XkPXEqZLLsyj1vhzOUgvxPp5SDBD/F/lcEU
+    Y0Is3IC326jTMOMFlBzKyzsZ7h/g0R8xgvUCkbcyL1Vc6NO9wuSxKqTouRlHJBQ7
+    WTh/GeiWZB4Zp0piS9a52qvYq4YL
+    -----END CERTIFICATE-----
+  gw_private_key: |
+    -----BEGIN RSA PRIVATE KEY-----
+    MIIEowIBAAKCAQEAyzm9bAFQiLNqq/h7gxnY3wlt2k6G4wPVYvdKdBXUD/at35gu
+    hSucFh9jg6HrclAK339uLfMcLaXdP+Inbeuv9/5P30OEkcdS0XTXdE4qjY6Y0bZX
+    Ih+y974vxwZd1TwanbN8HOwQVvbCD5unzT9lFfM2dA9RInSyYNVSCzV5leSHCNKZ
+    03b4wPwMj0uADUsKeDGcelFcpbFZjUcrSNQGr+d6AHKeiHIbYahFHs0pr1WAE43k
+    FmAVseQTFyKC/u2//ZoS47P+Y/X01pcZctaPXZmOL6Ed+TuOoIMGdQu0DL+U/YL5
+    PSVKNcoi7F4V7nsaamMdYEMMaDgQbpBAVMBE8wIDAQABAoIBAEB2TDNaJ2V1I7zw
+    0JzBMh1tLD828WpI6QK/VgqEcgOuR3DJINh1AMmzoyk5zykvYoOKNDS3DJUeK5P7
+    9G3VeLe9HzC+heqHwylVWpI1ySGlvaunnvPgAjC7TwRebJ0at4aWTCQQbQ5orx2s
+    Tgm4tiPERd2CjkXTplE42RFdIPf+OF/y5rWcDzDBN58x8qFP6/yJmn8m9M53nIc+
+    XSCZ1e2UzfQXiB+0EbZqNMrSkJFdvdsv4lPplJ+IXIttgjmcTYytP17dJZgfzY64
+    lJfqs2nQs2WccwC96GaLg2EPHaPWykXdm5un1lI36bpV47hgYppghD/wVEm2iDvK
+    9RNZAQECgYEA3MxMTdJYqPQziB8SaQkySClVTMvIpgaTFT6wZHoFUd4Yk257j8eo
+    llnblNusoMyrgNQcW5K4zMLInQ2JiqCKFB8ek+4N/MAG9S2PzMrFQS8PXxq66whj
+    S9hkwecEF3/pxH4dIT9FgwT1xZRL0HagjiXJmAKalpKsC9IP2zj0M6ECgYEA66A7
+    7ppHxzG11+14RFf0JLjlYwgFJIBTeqdqu/vLOh9CXrPJr/BFSmGmOhOmLrFTwPkH
+    2oiH/6wBDqUh/ShewXtWpkRbt8kCMGVR74BS+eSZr4VounArJmcgwZ3o48qzD4qU
+    xQLnyHI33my3Nw58rCdmW4oIj+qYW6xGQifKcBMCgYBvfExu4u3XaW53pdDC7lzQ
+    KOakHyVSB3HOwVeJdD8pZi4ciyWipJqQSBDiacURcCaMpw0mg8ABy7xF6KbxMzxl
+    Co2C/ilb3I3m0DmSmzPcROnLCJEmyZZxnnLJoV7kira7ez40ImFz1VZPjCB3wt4w
+    yA2xTmdF7gsm8MsG0wwi4QKBgH0R8Z4GUKFgNpjmGReV5Cb16fS2Fhy47RbG9PXR
+    gp9YZl9kaWM1U2JXEOf09BoG0GE3Dr8mB6Jjx6/hYXhCTIHBGU5qLJESZlIQBfzu
+    DZ1NhXJQizWjQpRA23dKfYskVgWi1rL4htW0IwmyhVH5I54xz7g5PbA+ox7OBAEr
+    o933AoGBAJl/dYikukE6n5Y5yMhnzXIRfbvcSdHQHijQh16ZFmMyCc4xZjQvuPr8
+    SgiG/dyWThQGBU2xOqE12jx+6YKp9TPaveAHhsSIj5G2bJK488WO8tESY/qvGVAv
+    nzoPgxxE2Z/mrRrx6eIu00W7UqNyeL3A9tK4bWgs5AbDyd5QAMFG
+    -----END RSA PRIVATE KEY-----
+  public_url: https://wazuh.nest.lan:8889/
+  links:
+  - text: Documentation
+    url: https://docs.velociraptor.app/
+    icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MyIgaGVpZ2h0PSI2MyIgdmVyc2lvbj0iMS4xIiB2aWV3Qm94PSIwIDAgNTMgNjMiPjxwYXRoIGQ9Ik0yNyAzYy0zIDItMTMgOC0yMyAxMGw2IDMyYTEwMyAxMDMgMCAwIDAgMTcgMTZsNi01IDExLTExIDYtMzJDMzkgMTEgMzAgNSAyNyAzeiIgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIi8+PHBhdGggZD0iTTI2IDBDMjMgMiAxMiA4IDAgMTBjMSA3IDUgMzIgNyAzNWExMTMgMTEzIDAgMCAwIDE5IDE4bDctNiAxMi0xMmMyLTMgNi0yOCA4LTM1QzQwIDggMjkgMiAyNiAwWm0wIDU1LTYtNC04LTktNS0yNnYtMWwyLTFjOC0xIDE2LTYgMTYtNmwxLTEgMSAxczggNSAxNyA2bDEgMXYxcy0zIDIzLTUgMjZsLTggOWMtMiAyLTQgNC02IDR6IiBmaWxsPSIjYWIwMDAwIiBmaWxsLW9wYWNpdHk9IjEiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjxwYXRoIGQ9Ik0zOSAxOWExMzQ3IDEzNDcgMCAwIDEtMTMgMjZoLTJMMTQgMTloM2wyIDEgMSAxdjFhMjUwIDI1MCAwIDAgMSA2IDE3IDUyODkgNTI4OSAwIDAgMCA5LTIwaDR6IiBmaWxsPSIjMDAwIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWRhc2hhcnJheT0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIHN0cm9rZS13aWR0aD0iMSIvPjwvc3ZnPg==
+    type: sidebar
+    new_tab: true
+  initial_users:
+  - name: admin
+    password_hash: 37887feda821a449d87d4f2b88ca6c53f69ea35b2a0b7d048ca50a7cc73fe71d
+    password_salt: fe19ffc85681af29beebb8c929b7eddda0d69cf41c12ae8b563c0cbede0e4e00
+  authenticator:
+    type: Basic
+CA:
+  private_key: |
+    -----BEGIN RSA PRIVATE KEY-----
+    MIIEowIBAAKCAQEAsf8UcO9i0pQO81rNnoNnlWaVaFh1G4v2QUV9Ag8a1Nh7cnM5
+    +xJAE9MLTHRso74hV3CCmvZPR9VheeZe2LwxLZEkH7AuROHAN6EJzw3Ed07QdMLZ
+    7oeJqKJa9Bu5u45R55sk77FNNSeEJa/3Q/hh8X2ksNP0kfZUFat5OqrF9CgErZcU
+    yQBJCHPpjgwYXuE6zS2jD9xrHD9eAtO/Zvs8na+mSLFnwWcOGB8Sn3ZFObiLxBK2
+    FCJ1Ev7I9OCpL1oRE4gSKsr1a8n2xKAZm4f0eUMufw4RRI0Aj2dCfZM48weZkVyF
+    iI+RRK7NLNeeMJ9KgICPsdJ2IbzcGAaPYOmQdwIDAQABAoIBAA1JWSFE/T9yxdrs
+    gETA0k6YpbZwQ+2WeP9OTJKGxh31OuHEMCPJrPbN3h4K4sEmRB7eyyD+GdTm3KvY
+    wmOzSIh6ORQUdp+1qj98ydqm0G+HdpAAq3veqivoUpm+KBMUAJElR5CMz5KULI0T
+    oYV1WPpJwq1gZPUwSf6EGjyC2tvqsO0c7Cqt6XKJol+gGZh2lv/UMiApo5G9jN7M
+    924s9mvOe0ZnKCcvR/z4V2fuU/abjp5Lre1XHkDp0R5kQWNHnBXD+/YdjfLNcUg7
+    VN9IoBul8BiaWi0S4cO4W6NCmJhPEyIopEh/V9Kgj+ncC0qCpOqE0ZNTomzHlpuo
+    OnR/H+ECgYEA25JW0GAAviJCwol4kHfKX/Jc+Lb6w8lKNNb7URRCBaETb9CwDA1s
+    lgb75HBpIO1vPWrFUO0QOklnl7zoZ79exFRjua69WRSavjx1lDF4BU3dVjZdroTB
+    KLYuv8TSXkPJlXuAOgJcbS4gBsXU978ofATuDy6eYloa5Gbdqn7xKHUCgYEAz4b0
+    bQoRHnJ8QEejlbA8xSsG/Jd7GaVfJm6F13KFEANC4XAiFoEklfybT6k0Slhzu++v
+    IvQmw66VnuRg7YYeFJOZeagkATb7GGsJzyr6Z+8Bl+OrAd0LvzjE/7TeYEnysIBq
+    tw5HOBRxwXYVbcrzzSp5YOW6/3Q3qhLDrmvUl7sCgYBmadNkTeMKzCAnbMd3Wuhh
+    6EHFIFPGjlS2YK/IGZLR3Vebh9MVTA2hzJAg9O2UFisUkoCGRoyTIznWZJ5iBbjG
+    CjaZnQ9kRWAH61tMS+aXUsIyPBlmFTWjL5aOi9czcJrNxlUAuakyo5j8j7nN9LOF
+    ZSdEnZHyfeSdM/2gUKVbIQKBgQCnsEj5gtTqYV/9IOYSImI4f9gZat3Rj0sfZtdH
+    jAXxNnFocI9a1+eUOpXU/Mh/+pEqHzbJa7eXDw9fYPLheyn7PnkZUMAnKyIiTPuU
+    JwpHyVzkOtcHnnHLhjfI14GJFLfB30JbwHHT4tE4ng4atY/jDJsfrQI5QNNp3de4
+    rPEP2QKBgEW6Z08dt8nAwukrPP3CbeMffRLmWeUsrInKSDlzvRST+50ZS/U2IBb+
+    ggiSimD9zUTNZ2sePJENfvsJkc7b+Cw/S2C0ysZfu47WtrtggqzInEzkpN8EruDI
+    st/U2cOAzxCD4LrOrBDnCXx2CJ9+2h/AV8UGDpbHa0ZRKVACb5kK
+    -----END RSA PRIVATE KEY-----
+Frontend:
+  hostname: wazuh.nest.lan
+  bind_address: 0.0.0.0
+  bind_port: 8000
+  certificate: |
+    -----BEGIN CERTIFICATE-----
+    MIIDVzCCAj+gAwIBAgIQYRbycAXa6JMl7ph2RPXKQTANBgkqhkiG9w0BAQsFADAa
+    MRgwFgYDVQQKEw9WZWxvY2lyYXB0b3IgQ0EwHhcNMjUwNTI2MTcwMDE1WhcNMzUw
+    NTI0MTcwMDE1WjA0MRUwEwYDVQQKEwxWZWxvY2lyYXB0b3IxGzAZBgNVBAMTElZl
+    bG9jaXJhcHRvclNlcnZlcjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB
+    AMDGYYbPnI0RgvhRc5OH8xJuBkWALWu4teMeJYZJurxPwyVy9+9PQEB/KS15ulzt
+    a3m3Sbo40stitG6oyrrbMq2+d+ExiRdXZulIXGmY2A4wLQV8YkYEdoJ5N2V0hfrW
+    2sWKkmpshagYCHn5r17OjuKjCKC6ARuxBJFjJkBBV4ZWJ1dnW0MRqTjKm2cdkPx5
+    /KU/NqxQkvIPy2gt8tXUy+W0nSKQfKm3XfCgEamlneRNEjNg5rX+l5y9wh/DAJS9
+    9ZpONJ1ih0c86ij5sNTphjhX39c4loEhOC0LRIZ8c8v725NX3fkShnbIh2Wsdc77
+    OHCnYDlBJVO5VEU0/GiTQDUCAwEAAaN/MH0wDgYDVR0PAQH/BAQDAgWgMB0GA1Ud
+    JQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAMBgNVHRMBAf8EAjAAMB8GA1UdIwQY
+    MBaAFINCaX/ZcqtbtMTzpsECw1/ESn8pMB0GA1UdEQQWMBSCElZlbG9jaXJhcHRv
+    clNlcnZlcjANBgkqhkiG9w0BAQsFAAOCAQEAqJOP+dbAq6gXi8UWwUjQ/zctEgy/
+    CXRJfyatS4k6zlt9dKzCTVrLl7b8MkKbGRHUYckrV+lNB9Z7K0AO9+tSwLtzMdqH
+    hT2xDg2rtwEiQ+d3owL9xYI/G5FfTppwmUecQW2OyFWWOMg+BI8JdJwe3HMk6Gmr
+    h2p4+pLZ9xZXHSEcPmWqJV3l2UXyqu4lWkafiBWx2fh3jT1Ru4F8KXemqjktBRbw
+    Vlg4nw4ijLeUQojxSPPQc8/fyaTknrOGhourjhQ88+nXOhyABJCrxcBgOUNoQC5c
+    bLTXXjhUYXi/ZUByEqEA1+67L/5BOnPfxuZDmhrMO9gysbxpjiox0NR1pw==
+    -----END CERTIFICATE-----
+  private_key: |
+    -----BEGIN RSA PRIVATE KEY-----
+    MIIEpAIBAAKCAQEAwMZhhs+cjRGC+FFzk4fzEm4GRYAta7i14x4lhkm6vE/DJXL3
+    709AQH8pLXm6XO1rebdJujjSy2K0bqjKutsyrb534TGJF1dm6UhcaZjYDjAtBXxi
+    RgR2gnk3ZXSF+tbaxYqSamyFqBgIefmvXs6O4qMIoLoBG7EEkWMmQEFXhlYnV2db
+    QxGpOMqbZx2Q/Hn8pT82rFCS8g/LaC3y1dTL5bSdIpB8qbdd8KARqaWd5E0SM2Dm
+    tf6XnL3CH8MAlL31mk40nWKHRzzqKPmw1OmGOFff1ziWgSE4LQtEhnxzy/vbk1fd
+    +RKGdsiHZax1zvs4cKdgOUElU7lURTT8aJNANQIDAQABAoIBAQCjLAhHJRp9KdJz
+    P/aVbSCpe+nhEFLh+HI08UKP/X6LgPRMkZkdvjZDoZ8IOB4wJGKxnxxP/WMn9r+F
+    X2hia8Hk4PD184j38epREgfu9goDUHH7T8KbQ5HQdKwYO15g6VY6mUW/wWYM13Lt
+    VBRGKo81dQyLh4YCm36jVYp+HxDnyjLS55pryUemoV3Q5vEljBjdamkWLOw4LiK/
+    NGFs5BClo2wPVvFaquH6gs2SRs1D0X8IKXxbFlas4I3zUNdZXpr2of2RAOGTIKkm
+    s+6JevT6r7J7GuDz0/Mre6kkgwIvTJkOktA0hFQDEkrQoTbbULsLRMbUaSq/EacV
+    tWw9AL6hAoGBAOJ/Z02feIxrlRU0A2ns83DN0LOZfjZdBVi9TJo4+yDyEYAvB/FE
+    Ud5W5+9Ja5844D+H1Ymn/aWHe0rHl3fZ6rHztk/7Gsj/k9skU1kHiB7o9XOXxJbj
+    ihhxrzpyYn1i37K8ZCmK4j6MavODQgfLw+aZ84B+2Sdmd+dIx1W2WS1ZAoGBANni
+    fOEKDc5v5rR7FMo2SgxV06Ye47iOStD4dcVZ8Rl7yMymNh/j4SCjg1SotK2kyj8u
+    SkcbwLU51f/WslJhL7w4187WhLPwH+rrSBHOi7cOdaNqL17lMeWls+mgRI3xUFx0
+    v5cZ+pR6j1qjMlkFkSRAzI3CGDbRUeskB9tb5sI9AoGAeiZbf/FRAenDLPwwGyA+
+    6ccVlsZg2tCv4Xu1pDa2uL3T0l2K2wMNY+taiiH+eJAj4B9Rejuu/2Zhh6K8fVZ4
+    zB+zYs75Uw0CoFym1ozJTGI2fXCMBRQRlb050zt9AkIggjQ3kG/mM/VmeI2BPtMV
+    g3fjapj+Y9FPONx3JDKDRYECgYAuwQIJDC5AQRThX5PrfFDRas1a1UAKR0ZYpygm
+    bBFnZX+GIph0qWKSrWOuE/GJXVYkzpsTvSnR+ZIpLvne4YnrusrcUH3zWrCOqWQy
+    pf6nDkxB/7Qgic/2NmNv23s6djDHVioSk3mIyO/gBCr2nVIy1FDQjnjBspMAgR/K
+    e2L+BQKBgQDYIw43KPWYh+fFfX2P708M0DQq62BsoZV6Ke9vvwmZIhUPvQPtiB1d
+    7+gZYMND8/fJLoAoYKv9lfNtujH8zn3BupiBdNSooFAupbdAuLNdebqIaZMvY8TA
+    /1QsL/AzvZx7V3SonwDzRVJmWeNpbfcFPBd6l4+Hs1qWFyowffXWLw==
+    -----END RSA PRIVATE KEY-----
+  default_client_monitoring_artifacts:
+  - Generic.Client.Stats
+  GRPC_pool_max_size: 100
+  GRPC_pool_max_wait: 60
+  resources:
+    connections_per_second: 100
+    notifications_per_second: 30
+    max_upload_size: 10485760
+    expected_clients: 30000
+Datastore:
+  implementation: FileBaseDataStore
+  location: /opt/velociraptor
+  filestore_directory: /opt/velociraptor
+Logging:
+  output_directory: /opt/velociraptor/logs
+  separate_logs_per_component: true
+  debug:
+    disabled: true
+  info:
+    rotation_time: 604800
+    max_age: 31536000
+  error:
+    rotation_time: 604800
+    max_age: 31536000
+Monitoring:
+  bind_address: 127.0.0.1
+  bind_port: 8003
+api_config: {}
+obfuscation_nonce: HuF0ICP9Yc4=
+defaults:
+  hunt_expiry_hours: 168
+  notebook_cell_timeout_min: 10
+  certificate_validity_days: 3650

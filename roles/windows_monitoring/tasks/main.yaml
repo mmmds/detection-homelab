@@ -1,0 +1,169 @@
+- name: Ensure C:\Temp exists
+  ansible.windows.win_file:
+    path: C:\Temp
+    state: directory
+
+- name: Copy wazuh windows installer
+  ansible.windows.win_copy:
+    src: "{{ wazuh_windows_agent_installer }}"
+    dest: C:\Temp\wazuh_setup.msi
+
+- name: Install Wazuh agent with manager address
+  ansible.windows.win_package:
+    path: C:\Temp\wazuh_setup.msi
+    arguments: '/q WAZUH_MANAGER="wazuh.nest.lan"'
+    state: present
+
+- name: Check sysmon already configured in wazuh
+  ansible.windows.win_shell: |
+    Select-String -Path 'C:\Program Files (x86)\ossec-agent\ossec.conf' -Pattern '<location>Microsoft-Windows-Sysmon/Operational</location>' -SimpleMatch
+  register: sysmon_line_check
+  failed_when: false
+  changed_when: false
+
+- name: Configure sysmon in wazuh
+  community.windows.win_lineinfile:
+    path: 'C:\Program Files (x86)\ossec-agent\ossec.conf'
+    insertafter: '<ossec_config>'
+    line: |
+      <localfile>
+        <log_format>eventchannel</log_format>
+        <location>Microsoft-Windows-Sysmon/Operational</location>
+      </localfile>
+    create: no
+  when: sysmon_line_check.stdout == ""
+  notify: Restart wazuh
+
+- name: Ensure the service is started and enabled
+  ansible.windows.win_service:
+    name: WazuhSvc
+    state: started
+    start_mode: auto
+
+- name: Copy velociraptor installer
+  ansible.windows.win_copy:
+    src: "{{ velociraptor_windows_installer }}"
+    dest: C:\Temp\velociraptor_installer.msi
+
+- name: Install velociraptor
+  ansible.windows.win_package:
+    path: C:\Temp\velociraptor_installer.msi
+    state: present
+
+- name: Upload Velociraptor client configuration 
+  ansible.windows.win_copy:
+    src: "{{ directories_workdir }}/velociraptor_client.config.yaml"
+    dest: C:\Program Files\Velociraptor\client.config.yaml
+  notify: Restart velociraptor
+
+- name: Ensure the service is started and enabled
+  ansible.windows.win_service:
+    name: Velociraptor
+    state: started
+    start_mode: auto
+
+- name: Ensure sysmon directory exists
+  ansible.windows.win_file:
+    path: C:\sysmon
+    state: directory
+
+- name: Upload sysmon exe
+  ansible.windows.win_copy:
+    src: "{{ sysmon_unpacked }}/Sysmon64.exe"
+    dest: C:\sysmon\sysmon64.exe
+
+- name: Upload sysmon config
+  ansible.windows.win_copy:
+    src: "{{ sysmon_config }}"
+    dest: C:\sysmon\sysmonconfig.xml
+
+- name: Check if Sysmon service is installed
+  ansible.windows.win_service_info:
+    name: Sysmon64
+  register: sysmon_service
+
+- name: Install sysmon
+  ansible.windows.win_shell: .\sysmon64.exe -accepteula -i sysmonconfig.xml
+  args:
+    chdir: C:\sysmon
+  when: not sysmon_service.exists
+
+- name: Ensure sysmon service is started and enabled
+  ansible.windows.win_service:
+    name: Sysmon64
+    state: started
+    start_mode: auto
+
+- name: Configure auditpol  # https://github.com/Starke427/Windows-Security-Policy/blob/master/configure_audit_policy.ps1
+  ansible.windows.win_shell: |
+    # System
+    auditpol /set /subcategory:"Security System Extension" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"System Integrity" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"IPsec Driver" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Other System Events" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Security State Change" /success:enable /failure:disable > $null
+
+    # Logon/Logoff
+    auditpol /set /subcategory:"Logon" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Logoff" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Account Lockout" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"IPsec Main Mode" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"IPsec Quick Mode" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Special Logon" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Other Logon/Logoff Events" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Network Policy Server" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"User / Device Claims" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Group Membership" /success:enable /failure:disable > $null
+
+    # Object Access
+    auditpol /set /subcategory:"File System" /success:disable /failure:enable > $null
+    auditpol /set /subcategory:"Registry" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Kernel Object" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"SAM" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Certification Services" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Application Generated" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Handle Manipulation" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"File Share" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Other Object Access Events" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Detailed File Share" /success:disable /failure:enable > $null
+    auditpol /set /subcategory:"Removable Storage" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Central Policy Staging" /success:disable /failure:disable > $null
+
+    # Privilege Use
+    auditpol /set /subcategory:"Non Sensitive Privilege Use" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Other Privilege Use Events" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Sensitive Privilege Use" /success:enable /failure:disable > $null
+
+    # Detailed Tracking
+    auditpol /set /subcategory:"Process Creation" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Process Termination" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"DPAPI Activity" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"RPC Events" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Plug and Play Events" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Token Right Adjusted Events" /success:disable /failure:disable > $null
+
+    # Policy Change
+    auditpol /set /subcategory:"Audit Policy Change" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Authentication Policy Change" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Authorization Policy Change" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"MPSSVC Rule-Level Policy Change" /success:enable /failure:enable > $null
+    auditpol /set /subcategory:"Filtering Platform Policy Change" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Other Policy Change Events" /success:disable /failure:enable > $null
+
+    # Account Management
+    auditpol /set /subcategory:"Computer Account Management" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Security Group Management" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Distribution Group Management" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Application Group Management" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Other Account Management Events" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable > $null
+
+    # DS Access
+    auditpol /set /subcategory:"Directory Service Access" /success:disable /failure:enable > $null
+    auditpol /set /subcategory:"Directory Service Changes" /success:enable /failure:disable > $null
+    auditpol /set /subcategory:"Directory Service Replication" /success:disable /failure:disable > $null
+    auditpol /set /subcategory:"Detailed Directory Service Replication" /success:disable /failure:disable > $null
+
+    # Account Logon
+    auditpol /set /category:"Account Logon" /success:enable /failure:enable > $null

@@ -1,0 +1,5 @@
+- pipeline.id: alerts
+  path.config: "/usr/share/logstash/pipeline/alerts.conf"
+
+- pipeline.id: archive
+  path.config: "/usr/share/logstash/pipeline/archive.conf"

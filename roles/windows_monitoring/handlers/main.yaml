@@ -1,0 +1,11 @@
+- name: Restart wazuh
+  ansible.windows.win_service:
+    name: WazuhSvc
+    state: restarted
+    start_mode: auto
+
+- name: Restart velociraptor
+  ansible.windows.win_service:
+    name: Velociraptor
+    state: restarted
+    start_mode: auto

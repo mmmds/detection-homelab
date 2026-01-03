@@ -1,0 +1,5 @@
+- name: Create a symbolic link to windows ISO
+  ansible.builtin.file:
+    src: "{{ kvm_iso_directory }}/{{ windows_server_2022_iso_filename }}"
+    dest: "{{ kvm_iso_directory }}/{{ vm_name }}.iso"
+    state: link

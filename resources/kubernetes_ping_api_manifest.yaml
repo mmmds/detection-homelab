@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ping-api
+  labels:
+    app: ping-api
+spec:
+  selector:
+    matchLabels:
+      app: ping-api
+  template:
+    metadata:
+      labels:
+        app: ping-api
+    spec:
+      containers:
+        - name: ping-api
+          image: k8s-01.nest.lan:32000/ping-api:latest
+          ports:
+            - containerPort: 5000
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          securityContext:
+            privileged: true
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ping-api-service
+spec:
+  selector:
+    app: ping-api
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 5000
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ping-api-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: Prefix
+            backend:
+              service:
+                name: ping-api-service
+                port:
+                  number: 8000

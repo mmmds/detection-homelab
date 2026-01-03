@@ -1,0 +1,16 @@
+---
+- name: Provision k8s-01
+  hosts: localhost
+  connection: local
+  vars:
+    vm_name: k8s-01
+  roles:
+    - role: ../roles/ubuntu_autoinstall_generator  
+    - role: ../roles/kvm_create_disk
+      vars:
+        disk_size: "30G"
+    - role: ../roles/kvm_create_vm
+      vars:
+        vm_ram: 3072
+        vm_vcpus: 2
+        vm_extra_params: --network network=vlan3,model=virtio,mac={{ network.mac['k8s-01']  }}

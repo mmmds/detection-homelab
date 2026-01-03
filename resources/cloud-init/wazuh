@@ -1,0 +1,33 @@
+#cloud-config
+autoinstall:
+  version: 1
+  identity:
+    hostname: wazuh
+    username: crow
+    password: "$TEMPLATE_SSH_PASSWORD"
+  ssh:
+    install-server: yes
+    allow-pw: yes
+    authorized-keys:
+      - "$TEMPLATE_SSH_KEY"
+  storage:
+    layout:
+      name: direct
+  keyboard:
+    layout: us
+  locale: en_US
+  timezone: Europe/Berlin
+  updates: all
+  snaps: []
+  packages:
+    - vim
+    - htop
+    - openssh-server
+  network:
+    version: 2
+    ethernets:
+      enp1s0:
+        dhcp4: true
+  late-commands:
+    - curtin in-target -- systemctl enable ssh || true
+    - curtin in-target -- systemctl start ssh || true

@@ -1,0 +1,16 @@
+---
+- name: Provision commander
+  hosts: localhost
+  connection: local
+  vars:
+    vm_name: commander
+  roles:
+    - role: ../roles/ubuntu_autoinstall_generator
+    - role: ../roles/kvm_create_disk
+      vars:
+        disk_size: "20G"
+    - role: ../roles/kvm_create_vm
+      vars:
+        vm_ram: 2048
+        vm_vcpus: 1
+        vm_extra_params: --network network=lan,model=virtio

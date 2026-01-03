@@ -1,0 +1,166 @@
+- name: Install auditd
+  apt:
+    name: auditd
+    state: present
+    update_cache: yes
+
+- name: Ensure auditd is started and enabled
+  systemd:
+    name: auditd
+    state: started
+    enabled: yes
+
+- name: Deploy auditd rules
+  copy:
+    dest: /etc/audit/rules.d/audit.rules
+    content: |
+      -D
+      -w /etc/ -p wa -k config_changes
+      -w /var/lib/systemd/ -p wa -k config_changes
+      -w /usr/local/etc/ -p wa -k config_changes
+      -w /root/ -p wa -k root_changes
+      -a exit,always -F arch=b64 -S execve -k exec_commands
+      -a exit,always -F arch=b32 -S execve -k exec_commands
+  notify:
+    - Restart auditd
+    - Reload audit rules
+
+- name: Add Wazuh repository GPG key
+  apt_key:
+    url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    state: present
+
+- name: Add Wazuh APT repository
+  apt_repository:
+    repo: "deb https://packages.wazuh.com/4.x/apt/ stable main"
+    state: present
+    filename: wazuh
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+  changed_when: false
+
+- name: Install Wazuh agent
+  apt:
+    name: wazuh-agent
+    state: present
+
+- name: Configure Wazuh manager IP
+  lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '<address>.*</address>'
+    line: "<address>wazuh.nest.lan</address>"
+    backup: yes
+  notify:
+    - Restart wazuh-agent
+
+- name: Insert monitoring for auditd.log
+  blockinfile:
+    path: "{{ wazuh_conf_path }}"
+    insertafter: '<ossec_config>'
+    block: |
+      <localfile>
+        <log_format>audit</log_format>
+        <location>/var/log/audit/audit.log</location>
+      </localfile>
+    marker: "# {mark} ANSIBLE MANAGED auditd.log"
+  notify:
+    - Restart wazuh-agent
+
+## Comment reason: Redundant with journald
+# - name: Insert monitoring for auth.log
+#   blockinfile:
+#     path: "{{ wazuh_conf_path }}"
+#     insertafter: '<ossec_config>'
+#     block: |
+#       <localfile>
+#         <log_format>syslog</log_format>
+#         <location>/var/log/auth.log</location>
+#       </localfile>
+#     marker: "# {mark} ANSIBLE MANAGED auth.log"
+#   notify:
+#     - Restart wazuh-agent
+
+- name: Insert monitoring for apt history.log
+  blockinfile:
+    path: "{{ wazuh_conf_path }}"
+    insertafter: '<ossec_config>'
+    block: |
+      <localfile>
+        <log_format>syslog</log_format>
+        <location>/var/log/apt/history.log</location>
+      </localfile>
+    marker: "# {mark} ANSIBLE MANAGED apt history.log"
+  notify:
+    - Restart wazuh-agent
+
+- name: Insert monitoring for kubernetes
+  when: is_kubernetes is defined and is_kubernetes
+  blockinfile:
+    path: "{{ wazuh_conf_path }}"
+    insertafter: '<ossec_config>'
+    block: |
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/kube-apiserver-audit.log</location>
+      </localfile>
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/fluent-bit/*.log</location>
+      </localfile>
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/falco/events.log</location>
+      </localfile>
+    marker: "# {mark} ANSIBLE MANAGED kubernetes"
+  notify:
+    - Restart wazuh-agent
+
+- name: Insert monitoring nginx logs
+  when: is_nginx is defined and is_nginx
+  blockinfile:
+    path: "{{ wazuh_conf_path }}"
+    insertafter: '<ossec_config>'
+    block: |
+      <localfile>
+        <location>/var/log/nginx/access.log</location>
+        <log_format>syslog</log_format>
+      </localfile>
+      <localfile>
+        <location>/var/log/nginx/error.log</location>
+        <log_format>syslog</log_format>
+      </localfile>
+    marker: "# {mark} ANSIBLE MANAGED nginx logs"
+  notify:
+    - Restart wazuh-agent
+
+- name: Insert monitoring nginx modsecurity
+  when: is_nginx is defined and is_nginx
+  blockinfile:
+    path: "{{ wazuh_conf_path }}"
+    insertafter: '<ossec_config>'
+    block: |
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/nginx/modsec_audit.log</location>
+      </localfile>
+    marker: "# {mark} ANSIBLE MANAGED nginx modsecurity"
+  notify:
+    - Restart wazuh-agent
+
+# Comment reason: overwrites other element than expected.
+# - name: Set Wazuh syscheck frequency to 1 hour
+#   become: true
+#   lineinfile:
+#     path: /var/ossec/etc/ossec.conf
+#     regexp: '^\s*<frequency>.*</frequency>'
+#     line: '    <frequency>3600</frequency>'
+#     insertafter: '<syscheck>'
+#     backup: yes
+
+- name: Enable and start wazuh-agent
+  systemd:
+    name: wazuh-agent
+    enabled: yes
+    state: started

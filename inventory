@@ -1,0 +1,19 @@
+[all]
+commander ansible_host=commander ansible_user=crow
+wazuh ansible_host=wazuh ansible_user=crow
+elk ansible_host=elk ansible_user=crow
+web-01 ansible_host=web-01 ansible_user=crow
+k8s-01 ansible_host=k8s-01 ansible_user=crow
+k8s-02 ansible_host=k8s-02 ansible_user=crow
+
+[windows]
+dc-01 ansible_host=127.0.0.1 ansible_port=5985
+win-web-01 ansible_host=127.0.0.1 ansible_port=5984
+
+[windows:vars]
+ansible_connection=winrm
+ansible_winrm_scheme=http
+ansible_winrm_transport=ntlm
+ansible_winrm_server_cert_validation=ignore
+ansible_user=Administrator
+ansible_password=crowCROW!23$5

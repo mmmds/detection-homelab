@@ -1,0 +1,70 @@
+- name: Check VM exists
+  shell: virsh dominfo {{ vm_name }}
+  register: vm_check
+  ignore_errors: yes
+  changed_when: false
+    
+- name: Create VM
+  shell: |
+    virt-install \
+    --name {{ vm_name }} \
+    --ram {{ vm_ram }} \
+    --vcpus {{ vm_vcpus }} \
+    --os-variant {{ os_variant }} \
+    --disk path="{{ kvm_disk_directory }}/{{ vm_name }}.qcow2",format=qcow2,bus=virtio \
+    --graphics vnc \
+    --noautoconsole {{ vm_extra_params }} \
+    --cdrom "{{ kvm_iso_directory }}/{{ vm_name }}.iso"
+  when: vm_check.rc != 0
+
+- name: Wait until VM '{{ vm_name }}' is shut off (installation complete)
+  shell: virsh domstate {{ vm_name }}
+  register: vm_state
+  retries: 300
+  delay: 10
+  until: vm_state.stdout.strip() == "shut off"
+  changed_when: false
+  when: vm_check.rc != 0
+
+## If it's windows, we need to start it again
+- name: Start VM '{{ vm_name }} again (Windows only)'
+  shell: virsh start {{ vm_name }}
+  register: start_vm_windows_setup
+  changed_when: "'Domain {} started'.format(vm_name) in start_vm_windows_setup.stdout"
+  when: vm_check.rc != 0 and vm_is_windows
+
+- name: Wait until VM '{{ vm_name }}' is shut off (2nd phase of installation complete, Windows only)
+  shell: virsh domstate {{ vm_name }}
+  register: vm_state_windows_setup
+  retries: 300
+  delay: 10
+  until: vm_state_windows_setup.stdout.strip() == "shut off"
+  changed_when: false
+  when: vm_check.rc != 0 and vm_is_windows
+## End Windows
+
+- name: Check if VM '{{ vm_name }}' is running
+  shell: virsh domstate {{ vm_name }} | grep running
+  register: vm_running
+  changed_when: false
+  ignore_errors: yes
+
+- name: Start VM '{{ vm_name }}'
+  shell: virsh start {{ vm_name }}
+  register: start_vm
+  changed_when: "'Domain {} started'.format(vm_name) in start_vm.stdout"
+  when: vm_running.rc != 0
+
+- name: Wait until VM '{{ vm_name }}' is running
+  shell: virsh domstate {{ vm_name }}
+  register: vm_state
+  retries: 60
+  delay: 5
+  until: vm_state.stdout.strip() == "running"
+  changed_when: false
+  when: vm_running.rc != 0
+
+- name: Pause for 20 seconds to wait until VM boots
+  ansible.builtin.pause:
+    seconds: 20
+  when: vm_running.rc != 0

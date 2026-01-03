@@ -1,0 +1,59 @@
+---
+- name: Join worker to MicroK8s cluster
+  hosts: k8s-02
+  become: yes
+  roles:
+    - role: ../roles/velociraptor_client
+    - role: ../roles/wazuh_client
+      vars:
+        is_kubernetes: yes
+  tasks:
+    - name: Install MicroK8s
+      snap:
+        name: microk8s
+        classic: yes
+        state: present
+
+    - name: Add user to microk8s group
+      user:
+        name: "{{ ansible_user }}"
+        groups: microk8s
+        append: yes
+
+    - name: Get join command from master
+      delegate_to: k8s-01
+      command: microk8s add-node --token-ttl 3600 --format short
+      register: join_command
+      run_once: true
+
+    - name: Join MicroK8s cluster
+      shell: "{{ join_command.stdout_lines[0] }} --worker"
+      when: join_command is defined
+
+    - name: Ensure directory for hosts.toml exists
+      file:
+        path: /var/snap/microk8s/current/args/certs.d/k8s-01.nest.lan:32000
+        state: directory
+        owner: root
+        group: microk8s
+        mode: '0755'
+
+    - name: Create hosts.toml for containerd registry in MicroK8s
+      copy:
+        dest: /var/snap/microk8s/current/args/certs.d/k8s-01.nest.lan:32000/hosts.toml
+        content: |
+          server = "http://k8s-01.nest.lan:32000"
+
+          [host."http://k8s-01.nest.lan:32000"]
+            capabilities = ["pull", "resolve"]
+        owner: root
+        group: microk8s
+        mode: '0644'
+      notify: Restart microk8s
+
+  handlers:
+    - name: Restart microk8s
+      become: yes
+      shell: |
+        microk8s stop
+        microk8s start

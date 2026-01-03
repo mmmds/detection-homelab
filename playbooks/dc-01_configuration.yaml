@@ -1,0 +1,57 @@
+---
+- name: Configure DC-01
+  hosts: dc-01
+  tasks:
+    # Once is enough
+    - name: Include monitoring setup role
+      import_role:
+        name: ../roles/windows_monitoring
+
+    # Firewall hardening:
+    # https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/config-firewall-for-ad-domains-and-trusts
+    # https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/support/windows-server/active-directory/config-firewall-for-ad-domains-and-trusts.md
+    # - name: Allow DNS TCP inbound on port 53
+    #   ansible.windows.win_shell: New-NetFirewallRule -DisplayName "Allow DNS TCP" -Direction Inbound -Protocol TCP -LocalPort 53 -Action Allow
+
+    # - name: Allow DNS UDP inbound on port 53
+    #   ansible.windows.win_shell: New-NetFirewallRule -DisplayName "Allow DNS UDP" -Direction Inbound -Protocol UDP -LocalPort 53 -Action Allow
+
+    - name: Allow all TCP inbound
+      ansible.windows.win_shell: New-NetFirewallRule -DisplayName "Allow All TCP" -Direction Inbound -Protocol TCP -LocalPort 1-65535 -Action Allow
+
+    - name: Allow all UDP inbound
+      ansible.windows.win_shell: New-NetFirewallRule -DisplayName "Allow All UDP" -Direction Inbound -Protocol UDP -LocalPort 1-65535 -Action Allow
+
+    - name: Get adapter name
+      ansible.windows.win_shell: "Get-NetAdapter | Where-Object {$_.Status -eq 'Up'} | Select-Object -ExpandProperty Name"
+      register: adapter_output
+
+    - name: Get IPv4 address of active adapter
+      ansible.windows.win_shell: |
+        $adapter = "{{ adapter_output.stdout.strip() }}"
+        $ip = Get-NetIPAddress -InterfaceAlias $adapter -AddressFamily IPv4 | Where-Object {$_.PrefixOrigin -in @('Dhcp','Manual')} | Select-Object -First 1 -ExpandProperty IPAddress
+        Write-Output $ip
+      register: adapter_ip
+
+    - name: Set primary DNS to 127.0.0.1
+      ansible.windows.win_dns_client:
+        adapter_names: ["{{ adapter_output.stdout.strip() }}"]
+        ipv4_addresses:
+          - "{{ adapter_ip.stdout.strip() }}"
+          - 127.0.0.1
+
+    - name: Create new Windows domain in a new forest with specific parameters and reboot in post task
+      microsoft.ad.domain:
+        domain_netbios_name: NEST
+        create_dns_delegation: false
+        dns_domain_name: "{{ active_directory.domain_name }}"
+        safe_mode_password: "{{ active_directory.safe_mode_password }}"
+        install_dns: true
+        database_path: "C:\\Windows\\NTDS"
+        log_path: "C:\\Windows\\NTDS"
+        sysvol_path: "C:\\Windows\\SYSVOL"
+        reboot: true
+
+    - name: Configure DNS forwarders
+      ansible.windows.win_shell: Set-DnsServerForwarder -IPAddress 192.168.10.1 -PassThru
+

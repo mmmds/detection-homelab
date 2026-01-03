@@ -1,0 +1,22 @@
+---
+- name: Provision Windows AD
+  hosts: localhost
+  connection: local
+  vars:
+    vm_name: dc-01
+  roles:
+    - role: ../roles/windows_unattend
+    - role: ../roles/windows_iso
+    - role: ../roles/kvm_create_disk
+      vars:
+        disk_size: "50G"
+    - role: ../roles/kvm_create_vm
+      vars:
+        vm_ram: 4096
+        vm_vcpus: 2
+        vm_extra_params: "--network network=vlan1,model=virtio,mac={{ network.mac['dc-01'] }} --disk path={{ kvm_iso_directory }}/{{ vm_name }}{{ unattend_iso_suffix }},device=cdrom --disk path={{ kvm_iso_directory }}/{{ virtio_win_iso_filename }},device=cdrom"
+        os_variant: win2k22
+        vm_is_windows: yes
+  tasks:
+    - name: Set up SSH tunnel for winrm
+      shell: pgrep -f "ssh -fN winrm-tunnel" || setsid ssh -fN winrm-tunnel

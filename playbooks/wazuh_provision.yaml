@@ -1,0 +1,16 @@
+---
+- name: Provision wazuh
+  hosts: localhost
+  connection: local
+  vars:
+    vm_name: wazuh
+  roles:
+    - role: ../roles/ubuntu_autoinstall_generator
+    - role: ../roles/kvm_create_disk
+      vars:
+        disk_size: "100G"
+    - role: ../roles/kvm_create_vm
+      vars:
+        vm_ram: 8096
+        vm_vcpus: 4
+        vm_extra_params: --network network=vlan2,model=virtio,mac={{ network.mac.wazuh }}

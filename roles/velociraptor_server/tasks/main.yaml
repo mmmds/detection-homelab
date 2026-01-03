@@ -1,0 +1,23 @@
+- name: Check if Velociraptor is installed
+  shell: "dpkg -s velociraptor-server 2>/dev/null | grep -q '^Status: install'"
+  register: velociraptor_installed
+  changed_when: false
+  failed_when: false
+
+- name: Copy server binary to remote host
+  copy:
+    src: "{{ velociraptor_server_deb }}"
+    dest: "/root/velociraptor.deb"
+    mode: '0755'
+  when: velociraptor_installed.rc != 0
+
+- name: Install package from .deb if not already installed
+  apt:
+    deb: "/root/velociraptor.deb"
+    state: present
+  when: velociraptor_installed.rc != 0
+
+- name: Remove deb after install
+  file:
+    path: "/root/velociraptor.deb"
+    state: absent

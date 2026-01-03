@@ -1,0 +1,10 @@
+- name: Generate ISO
+  shell: |
+    {{ ubuntu_autoinstall_generator }}/ubuntu-autoinstall-generator.sh \
+    -s {{ ubuntu_server_24_iso }} \
+    -k \
+    -u {{ directories_workdir_cloud_init }}/{{ vm_name }} \
+    -a \
+    -d "{{ kvm_iso_directory }}/{{ vm_name }}.iso"
+  args:
+    creates: "{{ kvm_iso_directory }}/{{ vm_name }}.iso"

@@ -1,0 +1,24 @@
+- name: Create initial directory
+  ansible.builtin.file:
+    path: "{{ directories_workdir_unattend }}/{{ vm_name }}"
+    state: directory
+    recurse: yes
+
+- name: Create internal structure for scripts
+  ansible.builtin.file:
+    path: "{{ directories_workdir_unattend }}/{{ vm_name }}/sources/$OEM$/$$/Setup/Scripts"
+    state: directory
+    recurse: yes
+
+- name: Copy Autounattend.xml
+  copy:
+    src: "{{ directories_unattend }}/{{ vm_name }}/Autounattend.xml"
+    dest: "{{ directories_workdir_unattend }}/{{ vm_name }}/Autounattend.xml"
+
+- name: Copy SetupComplete.cmd
+  copy:
+    src: "{{ directories_unattend }}/{{ vm_name }}/SetupComplete.cmd"
+    dest: "{{ directories_workdir_unattend }}/{{ vm_name }}/sources/$OEM$/$$/Setup/Scripts/SetupComplete.cmd"
+
+- name: Generate ISO
+  shell:  "genisoimage -o {{ kvm_iso_directory }}/{{ vm_name }}{{ unattend_iso_suffix }} -udf -J -R {{ directories_workdir_unattend }}/{{ vm_name }}"

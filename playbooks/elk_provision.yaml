@@ -1,0 +1,16 @@
+---
+- name: Provision ELK
+  hosts: localhost
+  connection: local
+  vars:
+    vm_name: elk
+  roles:
+    - role: ../roles/ubuntu_autoinstall_generator
+    - role: ../roles/kvm_create_disk
+      vars:
+        disk_size: "100G"
+    - role: ../roles/kvm_create_vm
+      vars:
+        vm_ram: 4096
+        vm_vcpus: 2
+        vm_extra_params: --network network=vlan2,model=virtio,mac={{ network.mac.elk }}

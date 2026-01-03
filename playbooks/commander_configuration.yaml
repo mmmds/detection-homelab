@@ -1,0 +1,86 @@
+---
+- name: Configure commander
+  hosts: commander
+  become: yes
+  tasks:
+    - name: Update apt cache and install prerequisites
+      apt:
+        name:
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Create directory for Docker keyrings
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download Docker GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+
+    - name: Evaluate Docker repository line
+      ansible.builtin.shell: |
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable"
+      args:
+        executable: /bin/bash
+      register: docker_repo_line
+      changed_when: false
+
+    - name: Add Docker repository to apt sources list
+      ansible.builtin.copy:
+        content: "{{ docker_repo_line.stdout }}"
+        dest: /etc/apt/sources.list.d/docker.list
+        mode: '0644'
+      register: add_repo
+
+    - name: Update apt cache after adding Docker repo
+      apt:
+        update_cache: yes
+      when: add_repo.changed
+
+    - name: Install Docker packages
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+
+    - name: Ensure /etc/docker directory exists
+      file:
+        path: /etc/docker
+        state: directory
+        mode: '0755'
+
+    - name: Configure insecure registry in Docker
+      copy:
+        dest: /etc/docker/daemon.json
+        content: |
+          {
+            "insecure-registries": ["k8s-01.nest.lan:32000"]
+          }
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart Docker
+
+    - name: Ensure Docker service is started and enabled
+      systemd:
+        name: docker
+        enabled: yes
+        state: started
+
+  handlers:
+    - name: Restart Docker
+      service:
+        name: docker
+        state: restarted
+

@@ -1,0 +1,42 @@
+---
+- name: Configure Active Directory
+  hosts: dc-01
+  tasks:
+    - name: Create office group
+      microsoft.ad.group:
+        name: office
+        scope: global
+        category: security
+        state: present
+
+
+    - name: Create developers group
+      microsoft.ad.group:
+        name: developers
+        scope: global
+        category: security
+        state: present
+
+    - name: Create John AD user
+      microsoft.ad.user:
+        identity: john.johnson
+        firstname: John
+        surname: Johnson
+        password: Passw0rd!
+        enabled: true
+        state: present
+        groups:
+          set:
+            - developers
+
+    - name: Create Mark AD user
+      microsoft.ad.user:
+        identity: mark.mark
+        firstname: Mark
+        surname: Mark
+        password: Passw0rd!
+        enabled: true
+        state: present
+        groups:
+          set:
+            - office

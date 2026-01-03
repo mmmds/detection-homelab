@@ -1,0 +1,76 @@
+---
+- name: "Wazuh: Certificates generation"
+  hosts: wazuh
+  become: no
+  vars:
+    perform_installation: false
+    indexer_node_master: true
+    instances:
+      node1:
+        name: node-1       # Important: must be equal to indexer_node_name.
+        ip: 127.0.0.1
+        role: indexer
+  tasks:
+    - name: wazuh-indexer
+      include_role:
+        name: ../workdir/wazuh-ansible-4.12.0/roles/wazuh/wazuh-indexer
+  tags:
+    - generate-certs
+- name: "Wazuh: Single node"
+  hosts: wazuh
+  become: yes
+  become_user: root
+  vars:
+    single_node: true
+    minimum_master_nodes: 1
+    indexer_node_master: true
+    indexer_network_host: 127.0.0.1
+    filebeat_node_name: node-1
+    filebeat_output_indexer_hosts:
+    - 127.0.0.1
+    instances:
+      node1:
+        name: node-1       # Important: must be equal to indexer_node_name.
+        ip: 127.0.0.1
+        role: indexer
+    ansible_shell_allow_world_readable_temp: true
+  tasks:
+    - name: Include wazuh-indexer role
+      include_role:
+        name: ../workdir/wazuh-ansible-4.12.0/roles/wazuh/wazuh-indexer
+    - name: Include ansible-wazuh-manager role
+      include_role:
+        name: ../workdir/wazuh-ansible-4.12.0/roles/wazuh/ansible-wazuh-manager
+    - name: Include ansible-filebeat-oss role
+      include_role:
+        name: ../workdir/wazuh-ansible-4.12.0/roles/wazuh/ansible-filebeat-oss
+    - name: Include wazuh-dashboard role
+      include_role:
+        name: ../workdir/wazuh-ansible-4.12.0/roles/wazuh/wazuh-dashboard
+- name: Configure wazuh
+  hosts: wazuh
+  become: yes
+  roles:
+    - role: ../roles/velociraptor_server
+  tasks:
+    - name: Ensure <logall_json> are set to yes in ossec.conf
+      ansible.builtin.replace:
+        path: /var/ossec/etc/ossec.conf
+        regexp: '<logall_json>.*</logall_json>'
+        replace: '<logall_json>yes</logall_json>'
+      notify: Restart wazuh-manager
+    - name: Enable archives in Filebeat module config
+      ansible.builtin.replace:
+        path: /etc/filebeat/filebeat.yml
+        regexp: 'archives:\s*enabled:.*'
+        replace: 'archives:\n      enabled: true'
+      notify: Restart filebeat
+  handlers:
+    - name: Restart wazuh-manager
+      ansible.builtin.service:
+        name: wazuh-manager
+        state: restarted
+    - name: Restart filebeat
+      ansible.builtin.service:
+        name: filebeat
+        state: restarted

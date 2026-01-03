@@ -1,0 +1,383 @@
+---
+- name: Bootstrap environment
+  hosts: localhost
+  connection: local
+  vars:
+    sudo_user: "{{ ansible_env.SUDO_USER | default(ansible_env.USER) }}"
+  tasks:
+    - name: Install required packages
+      apt:
+        name:
+          - p7zip  # to unpack kali
+        update_cache: yes
+        state: present
+
+    - name: Generate SSH key pair
+      openssh_keypair:
+        path: "{{ ssh_priv_key_file }}"
+        type: ed25519
+        regenerate: never
+        state: present
+
+    - name: Read SSH key
+      set_fact:
+        ssh_pub_key: "{{ lookup('file', ssh_pub_key_file) }}"
+
+    - name: Get home directory of SUDO_USER
+      shell: "getent passwd {{ sudo_user }} | cut -d: -f6"
+      register: home_dir_result
+      changed_when: false
+
+    - name: Set home directory as a fact
+      set_fact:
+        sudo_user_home: "{{ home_dir_result.stdout }}"
+
+    - name: Get home directory of root user
+      shell: "getent passwd {{ ansible_env.USER }} | cut -d: -f6"
+      register: home_dir_result
+      changed_when: false
+
+    - name: Set home directory as a fact
+      set_fact:
+        root_user_home: "{{ home_dir_result.stdout }}"
+
+    - name: Define SSH config block
+      set_fact:
+        ssh_config_block: |
+          Host commander
+            HostName 192.168.130.99
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+
+          Host wazuh
+            HostName wazuh.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+            LocalForward 8821 localhost:443
+            LocalForward 8822 localhost:8889
+
+          Host web-01
+            HostName web-01.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+
+          Host k8s-01
+            HostName k8s-01.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+
+          Host k8s-02
+            HostName k8s-02.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+          
+          Host kali
+            HostName kali.nest.lan
+            User kali
+            StrictHostKeyChecking no
+            ProxyJump commander
+
+          Host elk
+            Hostname elk.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+            LocalForward 8833 localhost:5601
+
+          Host winrm-tunnel
+            HostName 192.168.130.99
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            LocalForward 5985 dc-01.nest.lan:5985
+            LocalForward 5984 win-web-01.nest.lan:5985
+            ServerAliveInterval 60
+            ServerAliveCountMax 3
+            ExitOnForwardFailure yes
+
+    - name: Ensure ~/.ssh directory exists
+      file:
+        path: "{{ sudo_user_home }}/.ssh"
+        state: directory
+        mode: '0700'
+
+    - name: Add SSH config entries
+      blockinfile:
+        path: "{{ sudo_user_home }}/.ssh/config"
+        create: true
+        mode: '0600'
+        marker: "# {mark} ANSIBLE LAB SSH CONFIG"
+        block: "{{ ssh_config_block }}"
+
+    - name: Ensure /root/.ssh directory exists
+      file:
+        path: "{{ root_user_home }}/.ssh"
+        state: directory
+        mode: '0700'
+
+    - name: Add SSH config entries
+      blockinfile:
+        path: "{{ root_user_home }}/.ssh/config"
+        create: true
+        mode: '0600'
+        marker: "# {mark} ANSIBLE LAB SSH CONFIG"
+        block: "{{ ssh_config_block }}"
+
+    - name: Generate SHA-512 hashed password
+      shell: echo "{{ ssh_password }}" | openssl passwd -6 -stdin
+      register: hashed_password
+      changed_when: false
+
+    - name: Set SSH_PASSWORD environment variable for subsequent tasks
+      set_fact:
+        ssh_password_hash: "{{ hashed_password.stdout }}"
+
+    - name: Create directory
+      file:
+        path: "{{ directories_workdir_cloud_init }}"
+        state: directory
+        mode: '0755'
+
+    - name: Export SSH_PASSWORD and run envsubst to render user-data
+      shell: |
+        changed=0
+        for file in {{ directories_cloud_init_templates }}/*; do
+          dest="{{ directories_workdir_cloud_init }}/$(basename "$file")"
+          if [ ! -f "$dest" ]; then
+            envsubst < "$file" > "$dest"
+            changed=1
+          else
+            echo "Skipping existing file $dest"
+          fi
+        done
+        exit $changed
+      environment:
+        TEMPLATE_SSH_PASSWORD: "{{ ssh_password_hash }}"
+        TEMPLATE_SSH_KEY: "{{ ssh_pub_key }}"
+      register: user_data_render
+      changed_when: user_data_render.rc == 1
+      failed_when: user_data_render.rc != 0 and user_data_render.rc != 1
+    
+    - name: Download velociraptor binary
+      get_url:
+        url: https://github.com/Velocidex/velociraptor/releases/download/v0.74/velociraptor-v0.74.1-linux-amd64
+        dest: "{{ velociraptor_bin }}"
+        mode: 0755
+        force: no
+
+    - name: Generate velociraptor server deb
+      shell: |
+        $VELOCIRAPTOR debian server --config {{ directories_resources }}/velociraptor_server.config.yaml --output {{ velociraptor_server_deb }}
+      environment:
+        VELOCIRAPTOR: "{{ velociraptor_bin }}"
+      args:
+        creates: "{{ velociraptor_server_deb }}"
+
+    - name: Generate velociraptor client deb
+      shell: |
+        $VELOCIRAPTOR config client --org root --config {{ directories_resources }}/velociraptor_server.config.yaml > {{ directories_workdir }}/velociraptor_client.config.yaml
+        $VELOCIRAPTOR debian client --config {{ directories_workdir }}/velociraptor_client.config.yaml --output {{ velociraptor_client_deb }}
+      environment:
+        VELOCIRAPTOR: "{{ velociraptor_bin }}"
+      args:
+        creates: "{{ velociraptor_client_deb }}"
+
+    - name: Configure networks
+      shell: |
+        changed=0
+        for file in resources/networks/*; do 
+          fname=$(basename $file); 
+          network_name=$(echo $fname | cut -d '.' -f 1)  
+          if virsh net-info "$network_name" &>/dev/null; then
+            echo "Network $network_name already exists, skipping."
+          else
+            virsh net-define "$file"
+            virsh net-start "$network_name"
+            virsh net-autostart "$network_name"
+            changed=1
+          fi
+        done
+        exit $changed
+      register: network_config
+      changed_when: network_config.rc == 1
+      failed_when: network_config.rc != 0 and network_config.rc != 1
+    
+    - name: Download wazuh-ansible playbook
+      get_url:
+        url: https://github.com/wazuh/wazuh-ansible/archive/refs/tags/v4.12.0.zip
+        dest: "{{ wazuh_main_ansible_playbook_zip }}"
+        force: no
+
+    - name: Unpack wazuh-ansible playbook
+      unarchive:
+        src: "{{ wazuh_main_ansible_playbook_zip }}"
+        dest: "{{ directories_workdir }}"
+        remote_src: yes
+        creates: "{{ wazuh_main_ansible_playbook }}"
+
+    - name: Download ubuntu autoinstaller generator
+      git:
+        repo: https://github.com/condensereality/ubuntu-22.04-autoinstall-generator
+        dest: "{{ ubuntu_autoinstall_generator }}"
+        version: main
+        force: no
+
+    - name: Download ubuntu server 24.04 iso
+      get_url:
+        url: https://www.releases.ubuntu.com/24.04.2/ubuntu-24.04.2-live-server-amd64.iso
+        dest: "{{ ubuntu_server_24_iso }}"
+        force: no
+
+    - name: Check if Kali QEMU archive already exists
+      ansible.builtin.stat:
+        path: "{{ kali_qemu_7z }}"
+      register: qemu_file
+
+    - name: Download kali pre-built qemu
+      get_url:
+        url: https://ftp.halifax.rwth-aachen.de/kali-images/kali-2025.2/kali-linux-2025.2-qemu-amd64.7z
+        dest: "{{ kali_qemu_7z }}"
+        force: no
+      when: not qemu_file.stat.exists
+
+    - name: Extract .7z archive
+      ansible.builtin.shell: "7z x {{ kali_qemu_7z }} -o{{ kvm_disk_directory }} -y"
+      args:
+        creates: "{{ kvm_disk_directory }}/{{ kali_qemu_name }}"
+
+    - name: Set ownership of the QEMU archive
+      ansible.builtin.file:
+        path: "{{ kvm_disk_directory }}/{{ kali_qemu_name }}"
+        owner: libvirt-qemu 
+        group: kvm
+
+    - name: Check if Windows Server 2022 ISO already exists
+      ansible.builtin.stat:
+        path: "{{ windows_server_2022_iso }}"
+      register: windows_server_2022_iso_file
+
+    - name: Download Windows Server 2022 ISO
+      get_url:
+        # https://gist.github.com/vinhjaxt/a774ac87b0313a34f4c445048d8e13cf
+        url: https://software-static.download.prss.microsoft.com/sg/download/888969d5-f34g-4e03-ac9d-1f9786c66749/SERVER_EVAL_x64FRE_en-us.iso
+        dest: "{{ windows_server_2022_iso }}"
+        force: no
+      when: not windows_server_2022_iso_file.stat.exists
+
+    - name: Copy Windows Server 2022 ISO to VirtManager boot storage
+      copy:
+        src: "{{ windows_server_2022_iso }}"
+        dest: "{{ kvm_iso_directory }}/{{ windows_server_2022_iso_filename }}"
+
+    - name: Set ownership of Windows Server 2022 ISO archive
+      ansible.builtin.file:
+        path: "{{ kvm_iso_directory }}/{{ windows_server_2022_iso_filename }}"
+        owner: libvirt-qemu 
+        group: kvm
+
+    - name: Check if virtio-win drivers ISO already exists
+      ansible.builtin.stat:
+        path: "{{ virtio_win_iso }}"
+      register: virtio_win_iso_file
+
+    - name: Download virtio-win drivers ISO
+      get_url:
+        url: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.271-1/virtio-win.iso
+        dest: "{{ virtio_win_iso }}"
+        force: no
+      when: not virtio_win_iso_file.stat.exists
+
+    - name: Copy virtio-win drivers ISO to VirtManager boot storage
+      copy:
+        src: "{{ virtio_win_iso }}"
+        dest: "{{ kvm_iso_directory }}/{{ virtio_win_iso_filename }}"
+
+    - name: Set ownership of virtio-win drivers ISO archive
+      ansible.builtin.file:
+        path: "{{ kvm_iso_directory }}/{{ virtio_win_iso_filename }}"
+        owner: libvirt-qemu 
+        group: kvm
+
+    - name: Check if Wazuh windows installer already exists
+      ansible.builtin.stat:
+        path: "{{ wazuh_windows_agent_installer }}"
+      register: wazuh_windows_agent_file
+
+    - name: Download Wazuh windows installer
+      get_url:
+        url: https://packages.wazuh.com/4.x/windows/wazuh-agent-4.12.0-1.msi
+        dest: "{{ wazuh_windows_agent_installer }}"
+        force: no
+      when: not wazuh_windows_agent_file.stat.exists
+
+    - name: Check if Velociraptor for Windows already exists
+      ansible.builtin.stat:
+        path: "{{ velociraptor_windows_installer }}"
+      register: velociraptor_windows_agent_file
+
+    - name: Download Velociraptor for Windows
+      get_url:
+        url: https://github.com/Velocidex/velociraptor/releases/download/v0.74/velociraptor-v0.74.5-windows-amd64.msi
+        dest: "{{ velociraptor_windows_installer }}"
+        force: no
+      when: not velociraptor_windows_agent_file.stat.exists
+
+    - name: Download sysmon config
+      get_url:
+        url: https://raw.githubusercontent.com/Neo23x0/sysmon-config/refs/heads/master/sysmonconfig-export.xml
+        dest: "{{ sysmon_config }}"
+        force: no
+
+    - name: Check if sysmon zip already exists
+      ansible.builtin.stat:
+        path: "{{ sysmon_zip }}"
+      register: sysmon_zip_file
+
+    - name: Download sysmon zip
+      get_url:
+        url: https://download.sysinternals.com/files/Sysmon.zip
+        dest: "{{ sysmon_zip }}"
+        force: no
+      when: not sysmon_zip_file.stat.exists
+
+    - name: Ensure sysmon directory exists
+      file:
+        path: "{{ sysmon_unpacked }}"
+        state: directory
+
+    - name: Unpack sysmon
+      unarchive:
+        src: "{{ sysmon_zip }}"
+        dest: "{{ sysmon_unpacked }}"
+        creates: "{{ sysmon_unpacked }}/Sysmon64.exe"
+
+    - name: Check if ELK already exists
+      ansible.builtin.stat:
+        path: "{{ directories_workdir }}/{{ elk_directory_name }}"
+      register: elk_repo
+
+    - name: Clone ELK
+      ansible.builtin.shell: |
+        git clone https://github.com/deviantony/docker-elk
+      args:
+        executable: /bin/bash
+        chdir: "{{ directories_workdir }}"
+      when: not elk_repo.stat.exists
+
+    - name: Set ELK version
+      ansible.builtin.shell: |
+        git reset --hard 78c08488f84c097453945798ca11b315b910ded7
+      args:
+        executable: /bin/bash
+        chdir: "{{ directories_workdir }}/{{ elk_directory_name }}"
+

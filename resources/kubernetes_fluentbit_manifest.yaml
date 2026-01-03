@@ -1,0 +1,111 @@
+# Microk8s doesn't have RBAC, so Service Account can be skipped
+# apiVersion: v1
+# kind: ServiceAccount
+# metadata:
+#   name: fluent-bit
+#   namespace: kube-system
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: ClusterRole
+# metadata:
+#   name: fluent-bit
+# rules:
+# - apiGroups: [""]
+#   resources:
+#   - pods
+#   - namespaces
+#   verbs:
+#   - get
+#   - list
+#   - watch
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: ClusterRoleBinding
+# metadata:
+#   name: fluent-bit
+# roleRef:
+#   apiGroup: rbac.authorization.k8s.io
+#   kind: ClusterRole
+#   name: fluent-bit
+# subjects:
+# - kind: ServiceAccount
+#   name: fluent-bit
+#   namespace: kube-system
+# ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: kube-system
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush        1
+        Log_Level    info
+        Parsers_File  /fluent-bit/etc/parsers.conf
+
+    [INPUT]
+        Name         tail
+        Path         /var/log/containers/*.log
+        Parser       cri
+        Tag          kube.*
+
+    [FILTER]
+        Name         kubernetes
+        Match        kube.*
+        Kube_URL     https://192.168.30.101:16443
+        Kube_CA_File /var/snap/microk8s/current/certs/ca.crt
+        tls.verify Off
+        Merge_Log    On
+
+    [OUTPUT]
+        Name         file
+        Match        *
+        Path         /var/log/fluent-bit
+        Format       plain
+        Mkdir        On
+  parsers.conf: |
+    [PARSER]
+        Name        cri
+        Format      regex
+        Regex       ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<flags>[A-Z]) (?<log>.*)$
+        Time_Key    time
+        Time_Format %Y-%m-%dT%H:%M:%S.%L%z
+        Time_Keep   On
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      name: fluent-bit
+  template:
+    metadata:
+      labels:
+        name: fluent-bit
+    spec:
+      # serviceAccountName: fluent-bit
+      containers:
+      - name: fluent-bit
+        image: fluent/fluent-bit:latest
+        volumeMounts:
+        - name: config
+          mountPath: /fluent-bit/etc/
+        - name: varlog
+          mountPath: /var/log
+        - name: certs
+          mountPath: /var/snap/microk8s/current/certs
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: fluent-bit-config
+      - name: varlog
+        hostPath:
+          path: /var/log
+      - name: certs
+        hostPath:
+          path: /var/snap/microk8s/current/certs
