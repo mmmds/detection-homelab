@@ -53,7 +53,7 @@
   roles:
     - role: ../roles/velociraptor_server
   tasks:
-    - name: Ensure <logall_json> are set to yes in ossec.conf
+    - name: Ensure <logall> and <logall_json> are set to yes in ossec.conf
       ansible.builtin.replace:
         path: /var/ossec/etc/ossec.conf
         regexp: '<logall_json>.*</logall_json>'
@@ -65,6 +65,16 @@
         regexp: 'archives:\s*enabled:.*'
         replace: 'archives:\n      enabled: true'
       notify: Restart filebeat
+    - name: Fix auditd decoder (regex element) # https://github.com/wazuh/wazuh/issues/33802 # <regex type="pcre2" offset="after_regex">^arch=(\S+) syscall=(\d+)(?: per=(\d+))? success=(\S+) exit=(\S+) a0=\S+ a1=\S+ a2=\S+ a3=\S+ items=\S+ ppid=(\S+) pid=(\S+) auid=(\S+) uid=(\S+) gid=(\S+) euid=(\S+) suid=(\S+) fsuid=(\S+) egid=(\S+) sgid=(\S+) fsgid=(\S+) tty=(\S+) ses=(\S+) comm="(\S+)" exe="(\S+)"</regex>
+      ansible.builtin.replace:
+        path: /var/ossec/ruleset/decoders/0040-auditd_decoders.xml
+        regexp: '<regex offset=\"after_regex\">\^arch=.*'
+        replace: '<regex type="pcre2" offset="after_regex">^arch=(\\S+) syscall=(\\d+)(?: per=(\\d+))? success=(\\S+) exit=(\\S+) a0=\\S+ a1=\\S+ a2=\\S+ a3=\\S+ items=\\S+ ppid=(\\S+) pid=(\\S+) auid=(\\S+) uid=(\\S+) gid=(\\S+) euid=(\\S+) suid=(\\S+) fsuid=(\\S+) egid=(\\S+) sgid=(\\S+) fsgid=(\\S+) tty=(\\S+) ses=(\\S+) comm="(\\S+)" exe="(\\S+)"</regex>'
+    - name: Fix auditd decoder (order element) # https://github.com/wazuh/wazuh/issues/33802
+      ansible.builtin.replace:
+        path: /var/ossec/ruleset/decoders/0040-auditd_decoders.xml
+        regexp: '<order>audit\.arch.*'
+        replace: '<order>audit.arch,audit.syscall,audit.per,audit.success,audit.exit,audit.ppid,audit.pid,audit.auid,audit.uid,audit.gid,audit.euid,audit.suid,audit.fsuid,audit.egid,audit.sgid,audit.fsgid,audit.tty,audit.session,audit.command,audit.exe</order>'
   handlers:
     - name: Restart wazuh-manager
       ansible.builtin.service:

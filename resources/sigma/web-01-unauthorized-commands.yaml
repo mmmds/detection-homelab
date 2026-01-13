@@ -1,0 +1,19 @@
+title: Detect Unauthorized Command Execution on web-01
+id: 02353d30-a4dd-4b50-bb74-40ca34cba3b0
+logsource:
+  product: linux
+  service: wazuh
+detection:
+  log_selection:
+    agent.name: "web-01"
+    data.audit.uid: "33"
+    data.audit.key: "exec_commands"
+  baseline_process_selection:
+    data.audit.exe:
+    - "/usr/bin/ping"
+    - "/usr/bin/dash"
+  condition: log_selection and not baseline_process_selection
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.t1059.004

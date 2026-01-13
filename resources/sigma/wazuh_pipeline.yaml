@@ -1,0 +1,7 @@
+name: wazuh_index
+priority: 1
+transformations:
+  - id: set_index
+    type: set_state
+    key: index
+    val: ["wazuh-archives-*"]

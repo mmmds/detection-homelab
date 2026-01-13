@@ -17,6 +17,10 @@
       -D
       -w /etc/ -p wa -k config_changes
       -w /var/lib/systemd/ -p wa -k config_changes
+      -w /lib/systemd/ -p wa -k config_changes
+      -w /run/systemd/ -p wa -k config_changes
+      -w /usr/lib/systemd/ -p wa -k config_changes
+      -w /usr/local/lib/systemd/ -p wa -k config_changes
       -w /usr/local/etc/ -p wa -k config_changes
       -w /root/ -p wa -k root_changes
       -a exit,always -F arch=b64 -S execve -k exec_commands

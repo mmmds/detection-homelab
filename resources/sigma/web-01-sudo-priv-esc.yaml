@@ -1,0 +1,15 @@
+title: Detect Privilege Escalation via Sudo on web-01
+id: 2900ffc7-f5a2-4ee8-b54e-ac2ae6427441
+logsource:
+  product: linux
+  service: wazuh
+detection:
+  log_selection:
+    "agent.name": "web-01"
+    "rule.description": "Successful sudo to ROOT executed."
+    "data.dstuser": "root"
+    "data.srcuser": "www-data"
+  condition: log_selection
+tags:
+  - attack.privilege_escalation
+  - attack.t1548.003

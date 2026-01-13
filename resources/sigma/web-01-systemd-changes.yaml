@@ -1,0 +1,43 @@
+title: Detect Systemd Changes on web-01
+id: 9e73cb79-2390-4fa1-b09b-afce54e724fa
+logsource:
+  product: linux
+  service: wazuh
+detection:
+  log_selection:
+    agent.name: "web-01"
+    data.audit.key:
+    - "config_changes"
+    - "root_changes"
+  allowlisted_process:
+    data.audit.exe:
+    - "/snap/snapd/*/usr/lib/snapd/snapd"
+    - "/usr/libexec/netplan/generate"
+  systemd_directories:
+    data.audit.directory.name:
+    - "/etc/systemd/system"
+    - "/etc/systemd/system/"
+    - "/etc/systemd/user"
+    - "/etc/systemd/user/"
+    - "/lib/systemd/system"
+    - "/lib/systemd/system/"
+    - "/lib/systemd/user"
+    - "/lib/systemd/user/"
+    - "/root/.config/systemd/user"
+    - "/root/.config/systemd/user/"
+    - "/root/.local/share/systemd/user"
+    - "/root/.local/share/systemd/user/"
+    - "/run/systemd/system"
+    - "/run/systemd/system/"
+    - "/run/systemd/user"
+    - "/run/systemd/user/"
+    - "/usr/lib/systemd/system"
+    - "/usr/lib/systemd/system/"
+    - "/usr/lib/systemd/user"
+    - "/usr/lib/systemd/user/"
+    - "/usr/local/lib/systemd/system"
+    - "/usr/local/lib/systemd/system/"
+  condition: log_selection and not allowlisted_process and systemd_directories
+tags:
+    - attack.persistence
+    - attack.t1543.002
