@@ -10,6 +10,8 @@ sudo systemctl start libvirtd
 sudo kvm-ok
 sudo usermod -aG libvirt $(whoami)
 sudo usermod -aG kvm $(whoami)
+echo 'uri_default = "qemu:///system"' >> ~/.config/libvirt/libvirt.conf
+sudo setfacl -m u:$USER:rwx /var/lib/libvirt/images
 sudo reboot
 ```
 
@@ -172,6 +174,7 @@ virt-viewer --connect qemu:///system "$VM_NAME"
 - Services - Suricata
 	- enable
 	- intefaces: VLAN1, VLAN2, VLAN3, VLAN4, VLAN5
+		- EVE logged info: DHCP, Flows, MQTT, Net flows, SNMP
 	- blocking mode: disabled
 ```
 

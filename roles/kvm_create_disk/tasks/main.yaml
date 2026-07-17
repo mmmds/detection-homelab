@@ -3,3 +3,4 @@
     qemu-img create -f qcow2 {{ kvm_disk_directory }}/{{ vm_name }}.qcow2 {{ disk_size }}
   args:
     creates: "{{ kvm_disk_directory }}/{{ vm_name }}.qcow2"
+  when: not (vm_import | default(false))

@@ -1,0 +1,133 @@
+---
+- name: Bootstrap environment
+  hosts: localhost
+  connection: local
+  vars:
+    local_user: "{{ ansible_env.USER }}"
+  tasks:
+
+    - name: Ensure workdir exists
+      file:
+        path: "{{ directories_workdir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Generate SSH key pair
+      openssh_keypair:
+        path: "{{ ssh_priv_key_file }}"
+        type: ed25519
+        regenerate: never
+        state: present
+
+    - name: Read SSH key
+      set_fact:
+        ssh_pub_key: "{{ lookup('file', ssh_pub_key_file) }}"
+
+    - name: Get home directory of user
+      shell: "getent passwd {{ local_user }} | cut -d: -f6"
+      register: home_dir_result
+      changed_when: false
+
+    - name: Set home directory as a fact
+      set_fact:
+        local_user_home: "{{ home_dir_result.stdout }}"
+
+    - name: Define SSH config block
+      set_fact:
+        ssh_config_block: |
+          Host commander
+            HostName 192.168.130.99
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+
+          Host wazuh
+            HostName wazuh.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+            LocalForward 8821 localhost:443
+            LocalForward 8822 localhost:8889
+
+          Host web-01
+            HostName web-01.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+
+          Host k8s-01
+            HostName k8s-01.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+
+          Host k8s-02
+            HostName k8s-02.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+          
+          Host kali
+            HostName kali.nest.lan
+            User kali
+            StrictHostKeyChecking no
+            ProxyJump commander
+
+          Host elk
+            Hostname elk.nest.lan
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            ProxyJump commander
+            LocalForward 8833 localhost:5601
+
+          Host winrm-tunnel
+            HostName 192.168.130.99
+            User crow
+            IdentityFile {{ ssh_priv_key_file }}
+            StrictHostKeyChecking no
+            LocalForward 5985 dc-01.nest.lan:5985
+            LocalForward 5984 win-web-01.nest.lan:5985
+            ServerAliveInterval 60
+            ServerAliveCountMax 3
+            ExitOnForwardFailure yes
+
+    - name: Ensure ~/.ssh directory exists
+      file:
+        path: "{{ local_user_home }}/.ssh"
+        state: directory
+        mode: '0700'
+
+    - name: Add SSH config entries
+      blockinfile:
+        path: "{{ local_user_home }}/.ssh/config"
+        create: true
+        mode: '0600'
+        marker: "# {mark} ANSIBLE LAB SSH CONFIG"
+        block: "{{ ssh_config_block }}"
+
+    - name: Configure networks
+      shell: |
+        changed=0
+        for file in {{ playbook_dir }}/../resources/networks/*; do 
+          fname=$(basename $file); 
+          network_name=$(echo $fname | cut -d '.' -f 1)  
+          if virsh net-info "$network_name" &>/dev/null; then
+            echo "Network $network_name already exists, skipping."
+          else
+            virsh net-define "$file"
+            virsh net-start "$network_name"
+            virsh net-autostart "$network_name"
+            changed=1
+          fi
+        done
+        exit $changed
+      args:
+        executable: /bin/bash
+      register: network_config
+      changed_when: network_config.rc == 1
+      failed_when: network_config.rc != 0 and network_config.rc != 1

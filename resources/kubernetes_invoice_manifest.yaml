@@ -1,0 +1,72 @@
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: ClusterRoleBinding
+# metadata:
+#   name: default-sa-view
+# roleRef:
+#   apiGroup: rbac.authorization.k8s.io
+#   kind: ClusterRole
+#   name: view
+# subjects:
+#   - kind: ServiceAccount
+#     name: default
+#     namespace: default
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-generator
+  labels:
+    app: invoice-generator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: invoice-generator
+  template:
+    metadata:
+      labels:
+        app: invoice-generator
+    spec:
+      containers:
+        - name: invoice-generator
+          image: k8s-01.nest.lan:32000/invoice-generator:latest
+          ports:
+            - containerPort: 5000
+          env:
+            - name: NODE_ENV
+              value: "production"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: invoice-generator-service
+spec:
+  selector:
+    app: invoice-generator
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 5000
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: invoice-generator-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /invoice(/|$)(.*)
+            pathType: Prefix
+            backend:
+              service:
+                name: invoice-generator-service
+                port:
+                  number: 8000
+
+---

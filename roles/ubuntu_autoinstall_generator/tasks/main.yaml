@@ -8,3 +8,4 @@
     -d "{{ kvm_iso_directory }}/{{ vm_name }}.iso"
   args:
     creates: "{{ kvm_iso_directory }}/{{ vm_name }}.iso"
+  when: not (vm_import | default(false))

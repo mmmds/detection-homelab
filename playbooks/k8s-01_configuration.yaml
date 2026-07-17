@@ -115,6 +115,14 @@
         mode: '0644'
       notify: Restart microk8s
 
+    - name: Write root flag
+      copy:
+        dest: /root/flag.txt
+        content: "FLAG{k8s_ohjeel0um1laexai6zi5oocu}\n"
+        owner: root
+        group: root
+        mode: '0600'
+
   handlers:
     - name: Restart microk8s
       become: yes
@@ -122,41 +130,41 @@
         microk8s stop
         microk8s start
 
-- name: Build ping api image
+- name: Build ping api (netcheck) image
   hosts: commander
   become: yes
   vars:
-    remote_api_src_dir: "/tmp/ping_api_src"
+    remote_src_dir: "/tmp/ping_api_src"
   tasks:
-    - name: Copy ping api source
+    - name: Copy ping api (netcheck) source
       become: no
       ansible.posix.synchronize:
-          src: "{{ ping_api_python_file | dirname }}"
-          dest: "{{ remote_api_src_dir }}"
-          recursive: yes
+        src: "{{ ping_api_python_file | dirname }}"
+        dest: "{{ remote_src_dir }}"
+        recursive: yes
     - name: Build image
       shell: |
-        cd {{ remote_api_src_dir }}/{{ ping_api_python_file | dirname | basename }}
+        cd {{ remote_src_dir }}/{{ ping_api_python_file | dirname | basename }}
         docker build -t k8s-01.nest.lan:32000/ping-api:latest .
         docker push k8s-01.nest.lan:32000/ping-api:latest
       register: build_image
     - name: Clean up ping api source directory
       file:
-        path: "{{ remote_api_src_dir }}"
+        path: "{{ remote_src_dir }}"
         state: absent
     - name: Set build_image_changed
       set_fact:
         build_image_changed: "{{ build_image.changed }}"
 
-- name: Deploy ping api on k8s
+- name: Deploy ping api (netcheck) on k8s
   hosts: k8s-01
   become: yes
   vars:
-    remote_manifest: "./ping_api_manifest.yaml"
+    remote_manifest: "./netcheck_manifest.yaml"
   tasks:
     - name: Upload manifest
       copy:
-        src: "{{ kubernetes_ping_api_manifest }}"
+        src: "{{ kubernetes_netcheck_manifest }}"
         dest: "{{ remote_manifest }}"
     - name: Apply manifest
       command: microk8s kubectl apply -f "{{ remote_manifest }}"
@@ -169,9 +177,64 @@
     - name: Show kubectl apply output
       debug:
         var: kubectl_apply.stdout
-    - name: Rollout restart ping-api deployment (only if manifest unchanged)
-      command: microk8s kubectl rollout restart daemonset/ping-api
+    - name: Rollout restart netcheck deployment (only if manifest unchanged)
+      command: microk8s kubectl rollout restart daemonset/netcheck
       when: hostvars['commander']['build_image_changed'] and not kubectl_apply.changed
       register: rollout_restart
       changed_when: rollout_restart.rc == 0
       failed_when: rollout_restart.rc != 0
+
+- name: Build invoice-generator image
+  hosts: commander
+  become: yes
+  vars:
+    remote_src_dir: "/tmp/invoice_generator_src"
+  tasks:
+    - name: Copy source
+      become: no
+      ansible.posix.synchronize:
+        src: "{{ invoice_python_file | dirname }}"
+        dest: "{{ remote_src_dir }}"
+        recursive: yes
+    - name: Build and push image
+      shell: |
+        cd {{ remote_src_dir }}/{{ invoice_python_file | dirname | basename }}
+        docker build -t k8s-01.nest.lan:32000/invoice-generator:latest .
+        docker push k8s-01.nest.lan:32000/invoice-generator:latest
+      register: build_invoice
+    - name: Clean up source
+      file:
+        path: "{{ remote_src_dir }}"
+        state: absent
+    - name: Set build changed fact
+      set_fact:
+        build_invoice_changed: "{{ build_invoice.changed }}"
+
+- name: Deploy invoice-generator on k8s
+  hosts: k8s-01
+  become: yes
+  vars:
+    remote_manifest: "./invoice_manifest.yaml"
+  tasks:
+    - name: Upload manifest
+      copy:
+        src: "{{ kubernetes_invoice_manifest }}"
+        dest: "{{ remote_manifest }}"
+    - name: Apply manifest
+      command: microk8s kubectl apply -f "{{ remote_manifest }}"
+      register: kubectl_apply
+      changed_when: "'configured' in kubectl_apply.stdout or 'created' in kubectl_apply.stdout"
+    - name: Clean up manifest
+      file:
+        path: "{{ remote_manifest }}"
+        state: absent
+    - name: Show kubectl apply output
+      debug:
+        var: kubectl_apply.stdout
+    - name: Rollout restart invoice-generator (only if image rebuilt and manifest unchanged)
+      command: microk8s kubectl rollout restart deployment/invoice-generator
+      when: hostvars['commander']['build_invoice_changed'] and not kubectl_apply.changed
+      register: rollout_restart
+      changed_when: rollout_restart.rc == 0
+      failed_when: rollout_restart.rc != 0
+

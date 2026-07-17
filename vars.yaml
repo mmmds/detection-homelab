@@ -1,7 +1,7 @@
 ssh_user: crow
 ssh_password: crow
 ansible_become_pass: "{{ ssh_password }}"
-directories_workdir: "../workdir"
+directories_workdir: "{{ playbook_dir }}/../workdir"
 ssh_pub_key_file: "{{ directories_workdir }}/ssh_lab.pub"
 ssh_priv_key_file: "{{ directories_workdir }}/ssh_lab"
 directories_workdir_cloud_init: "{{ directories_workdir }}/cloud-init"
@@ -12,6 +12,8 @@ directories_cloud_init_templates: "{{ directories_resources }}/cloud-init"
 directories_unattend: "{{ directories_resources }}/unattend"
 kubernetes_fluentbit_manifest: "{{ directories_resources }}/kubernetes_fluentbit_manifest.yaml"
 kubernetes_ping_api_manifest: "{{ directories_resources }}/kubernetes_ping_api_manifest.yaml"
+kubernetes_netcheck_manifest: "{{ directories_resources }}/kubernetes_netcheck_manifest.yaml"
+kubernetes_invoice_manifest: "{{ directories_resources }}/kubernetes_invoice_manifest.yaml"
 velociraptor_bin: "{{ directories_workdir }}/velociraptor"
 velociraptor_client_deb: "{{ directories_workdir }}/velociraptor_client.deb"
 velociraptor_server_deb: "{{ directories_workdir }}/velociraptor_server.deb"
@@ -32,7 +34,7 @@ virtio_win_iso_filename: "virtio-win.iso"
 virtio_win_iso: "{{ directories_workdir }}/{{ virtio_win_iso_filename }}"
 kali_qemu_7z: "{{ directories_workdir }}/kali-linux-2025.2-qemu-amd64.7z"
 kali_qemu_name: "kali-linux-2025.2-qemu-amd64.qcow2"
-kvm_iso_directory: "/var/lib/libvirt/boot"
+kvm_iso_directory: "/var/lib/libvirt/images"
 kvm_disk_directory: "/var/lib/libvirt/images"
 unattend_iso_suffix: "_unattend.iso"
 network:
@@ -46,7 +48,10 @@ network:
     elk: "52:54:00:ab:cc:80"
 ping_api_python_file: "{{ directories_resources }}/ping_api/ping_api.py"
 ping_api_dockerfile: "{{ directories_resources }}/ping_api/Dockerfile"
+invoice_python_file: "{{ directories_resources }}/invoice_generator/invoice_app.py"
+invoice_dockerfile: "{{ directories_resources }}/invoice_generator/Dockerfile"
 active_directory:
   domain_name: "nest.corp"
   safe_mode_password: "CRow!S4F3M0D3!"
 windows_password: "crowCROW!23$5"
+vm_import: true
